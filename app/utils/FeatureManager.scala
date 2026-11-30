@@ -113,6 +113,7 @@ class PAYEFeatureSwitch @Inject()(val manager: FeatureSwitchManager) {
   val companyRegistration = "companyRegistration"
   val setSystemDate = "system-date"
   val isWelsh = "isWelsh"
+  val userResearchBanner = "userResearchBanner"
 
   def companyReg: FeatureSwitch = manager.getProperty(companyRegistration)
 
@@ -120,14 +121,17 @@ class PAYEFeatureSwitch @Inject()(val manager: FeatureSwitchManager) {
 
   def isWelshEnabled: FeatureSwitch = manager.getProperty(isWelsh)
 
+  def isUserResearchBannerEnabled: FeatureSwitch = manager.getProperty(userResearchBanner)
+
   def apply(name: String): Option[FeatureSwitch] = name match {
     case "companyRegistration" => Some(companyReg)
     case "system-date" => Some(systemDate)
     case "isWelsh" => Some(isWelshEnabled)
+    case "userResearchBanner" => Some(isUserResearchBannerEnabled)
     case _ => None
   }
 
   def all: Seq[FeatureSwitch] = {
-    Seq(companyReg, systemDate, isWelshEnabled)
+    Seq(companyReg, systemDate, isWelshEnabled, isUserResearchBannerEnabled)
   }
 }

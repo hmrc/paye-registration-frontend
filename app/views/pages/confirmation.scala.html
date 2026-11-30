@@ -22,6 +22,8 @@
 @import uk.gov.hmrc.govukfrontend.views.Aliases.Text
 @import uk.gov.hmrc.govukfrontend.views.Aliases.HtmlContent
 
+@import config.UrBannerUtil
+
 @this(
         layout: layout,
         hiddenDetails: components.hiddenDetails,
@@ -36,7 +38,7 @@
 
 @(ackRef: String, displayNextTaxYearContent: Boolean, contactDate: String)(implicit request: Request[_], messages: Messages, appConfig: AppConfig)
 
-@layout(pageTitle = Some(messages("pages.confirmation.description")), backLink = false) {
+@layout(pageTitle = Some(messages("pages.confirmation.description")), backLink = false, urBanner = Some(UrBannerUtil.getUrBanner())) {
 
         @govukPanel(Panel(
             title = Text(messages("pages.confirmation.description")),

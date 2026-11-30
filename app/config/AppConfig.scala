@@ -78,6 +78,8 @@ class AppConfig @Inject()(configuration: Configuration,
   lazy val feedbackFrontendUrl = loadConfig("microservice.services.feedback-frontend.host")
   lazy val betaFeedbackUrl = s"$feedbackFrontendUrl/feedback/$contactFormServiceIdentifier"
 
+  lazy val urBannerUrl: String = loadConfig("urBanner.url")
+
   lazy val exitSurveyServiceIdentifier = "SCRS"
   lazy val feedbackUrl = s"$feedbackFrontendUrl/feedback/$exitSurveyServiceIdentifier"
 
@@ -100,6 +102,8 @@ class AppConfig @Inject()(configuration: Configuration,
     s"$contactHost/contact/accessibility-unauthenticated?service=paye-registration-frontend&userAction=${encodeUrl(userAction)}"
 
   def languageTranslationEnabled: Boolean = featureSwitch.isWelshEnabled.enabled
+
+  def userResearchBannerEnabled: Boolean = featureSwitch.isUserResearchBannerEnabled.enabled
 
   def languageMap: Map[String, Lang] = Map(
     "english" -> Lang("en"),

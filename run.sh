@@ -1,3 +1,3 @@
 #!/usr/bin/env bash
 
-sbt "run -Dapplication.router=testOnlyDoNotUseInAppConf.Routes"
+sbt "run -Dfeature.userResearchBanner=true -Dapplication.router=testOnlyDoNotUseInAppConf.Routes"
