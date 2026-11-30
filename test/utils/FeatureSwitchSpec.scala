@@ -17,6 +17,7 @@
 package utils
 
 import helpers.PayeComponentSpec
+import play.api.Configuration
 
 class FeatureSwitchSpec extends PayeComponentSpec {
 
@@ -29,9 +30,29 @@ class FeatureSwitchSpec extends PayeComponentSpec {
     super.beforeEach()
   }
 
-  val featureSwitch = new FeatureSwitchManager
+  val featureSwitch = new FeatureSwitchManager(Configuration.empty)
   val payeFeatureSwitch = new PAYEFeatureSwitch(featureSwitch)
   val booleanFeatureSwitch = BooleanFeatureSwitch("test", false)
+
+  "getProperty" should {
+
+    "return an enabled BooleanFeatureSwitch when the system property is not set and the config value is true" in {
+      val manager = new FeatureSwitchManager(Configuration("feature.test" -> "true"))
+
+      manager.getProperty("test") mustBe BooleanFeatureSwitch("test", enabled = true)
+    }
+
+    "return a disabled BooleanFeatureSwitch when neither the system property nor the config value is set" in {
+      featureSwitch.getProperty("test") mustBe BooleanFeatureSwitch("test", enabled = false)
+    }
+
+    "prefer the system property over the config value" in {
+      System.setProperty("feature.test", "false")
+      val manager = new FeatureSwitchManager(Configuration("feature.test" -> "true"))
+
+      manager.getProperty("test") mustBe BooleanFeatureSwitch("test", enabled = false)
+    }
+  }
 
   "apply" should {
 
