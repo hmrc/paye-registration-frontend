@@ -16,6 +16,8 @@
 
 package utils
 
+import play.api.Configuration
+
 import java.time.LocalDateTime
 import javax.inject.Inject
 
@@ -63,7 +65,7 @@ case class ValueSetFeatureSwitch(name: String, setValue: String) extends Feature
   override def value = setValue
 }
 
-class FeatureSwitchManager @Inject()() {
+class FeatureSwitchManager @Inject()(configuration: Configuration) {
 
   val DisabledIntervalExtractor = """!(\S+)_(\S+)""".r
   val EnabledIntervalExtractor = """(\S+)_(\S+)""".r
@@ -79,7 +81,7 @@ class FeatureSwitchManager @Inject()() {
   private[utils] def systemPropertyName(name: String) = s"feature.$name"
 
   private[utils] def getProperty(name: String): FeatureSwitch = {
-    val value = sys.props.get(systemPropertyName(name))
+    val value = sys.props.get(systemPropertyName(name)).orElse(configuration.getOptional[String](systemPropertyName(name)))
 
     value match {
       case Some("true") => BooleanFeatureSwitch(name, enabled = true)
@@ -113,6 +115,7 @@ class PAYEFeatureSwitch @Inject()(val manager: FeatureSwitchManager) {
   val companyRegistration = "companyRegistration"
   val setSystemDate = "system-date"
   val isWelsh = "isWelsh"
+  val userResearchBanner = "userResearchBanner"
 
   def companyReg: FeatureSwitch = manager.getProperty(companyRegistration)
 
@@ -120,14 +123,17 @@ class PAYEFeatureSwitch @Inject()(val manager: FeatureSwitchManager) {
 
   def isWelshEnabled: FeatureSwitch = manager.getProperty(isWelsh)
 
+  def isUserResearchBannerEnabled: FeatureSwitch = manager.getProperty(userResearchBanner)
+
   def apply(name: String): Option[FeatureSwitch] = name match {
     case "companyRegistration" => Some(companyReg)
     case "system-date" => Some(systemDate)
     case "isWelsh" => Some(isWelshEnabled)
+    case "userResearchBanner" => Some(isUserResearchBannerEnabled)
     case _ => None
   }
 
   def all: Seq[FeatureSwitch] = {
-    Seq(companyReg, systemDate, isWelshEnabled)
+    Seq(companyReg, systemDate, isWelshEnabled, isUserResearchBannerEnabled)
   }
 }

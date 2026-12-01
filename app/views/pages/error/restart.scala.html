@@ -17,6 +17,8 @@
 @import config.AppConfig
 @import views.html.templates.layout
 
+@import config.UrBannerUtil
+
 @this(
         layout: layout,
         h1: components.h1,
@@ -24,7 +26,7 @@
 
 @()(implicit request: Request[_], messages: Messages, appConfig: AppConfig)
 
-@layout(pageTitle = Some(messages("errorPages.restart.description"))) {
+@layout(pageTitle = Some(messages("errorPages.restart.description")), urBanner = Some(UrBannerUtil.getUrBanner(hideCloseButton = false))) {
 
     @h1("errorPages.restart.description")
 
