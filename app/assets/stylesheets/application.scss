@@ -9,3 +9,7 @@ $govuk-suppressed-warnings: (libsass, legacy-organisation-colours);
   display: block;
   font-weight: bold;
 }
+
+.govuk-fieldset__legend.govuk-visually-hidden {
+  white-space: wrap !important;
+}
