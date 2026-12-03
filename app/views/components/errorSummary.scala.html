@@ -35,7 +35,7 @@
         ErrorLink(
             href = if(error.args) { Some(s"#${error.args.head}") } else Some(s"#$id"),
             content = Text(messages(error.message, error.args.lastOption.getOrElse(""))),
-            attributes = Map("id" -> s"$id-error")
+            attributes = Map("id" -> s"$id-error-summary")
         )
     }) { errorLinks =>
         @govukErrorSummary(

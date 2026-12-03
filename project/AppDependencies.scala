@@ -22,7 +22,7 @@ private object AppDependencies {
   val playSuffix                      =  "-play-30"
   val hmrcMongoVersion                =  "2.14.0"
   val taxYearVersion                  =  "6.0.0"
-  val bootstrapVersion                =  "10.7.1"
+  val bootstrapVersion                =  "10.9.0"
   val playPartialsVersion             =  "10.2.0"
   val httpCachingVersion              =  "12.2.0"
   val playConditionalMappingVersion   =  "3.5.0"
