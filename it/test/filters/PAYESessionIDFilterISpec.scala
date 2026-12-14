@@ -16,7 +16,7 @@
 
 package filters
 
-import itutil.{CachingStub, IntegrationSpecBase, LoginStub, WiremockHelper}
+import itutil.{IntegrationSpecBase, LoginStub, SessionStub, WiremockHelper}
 import org.jsoup.Jsoup
 import org.scalatest.BeforeAndAfterEach
 import play.api.Application
@@ -26,13 +26,9 @@ import play.api.libs.crypto.DefaultCookieSigner
 
 class PAYESessionIDFilterISpec extends IntegrationSpecBase
   with LoginStub
-  with CachingStub
+  with SessionStub
   with BeforeAndAfterEach
   with WiremockHelper {
-
-  val mockHost = WiremockHelper.wiremockHost
-  val mockPort = WiremockHelper.wiremockPort
-  val mockUrl = s"http://$mockHost:$mockPort"
 
   lazy val config = Map(
     "play.filters.csrf.header.bypassHeaders.X-Requested-With" -> "*",
@@ -42,9 +38,6 @@ class PAYESessionIDFilterISpec extends IntegrationSpecBase
     "microservice.services.cachable.session-cache.host" -> s"$mockHost",
     "microservice.services.cachable.session-cache.port" -> s"$mockPort",
     "microservice.services.cachable.session-cache.domain" -> "keystore",
-    "microservice.services.cachable.short-lived-cache.host" -> s"$mockHost",
-    "microservice.services.cachable.short-lived-cache.port" -> s"$mockPort",
-    "microservice.services.cachable.short-lived-cache.domain" -> "save4later",
     "microservice.services.auth.host" -> s"$mockHost",
     "microservice.services.auth.port" -> s"$mockPort",
     "microservice.services.paye-registration.host" -> s"$mockHost",
@@ -55,25 +48,25 @@ class PAYESessionIDFilterISpec extends IntegrationSpecBase
     "microservice.services.address-lookup-frontend.port" -> s"$mockPort",
     "mongodb.uri" -> s"$mongoUri"
   )
-
   override lazy val app: Application = new GuiceApplicationBuilder()
     .configure(config)
     .build
-
   lazy val defaultCookieSigner: DefaultCookieSigner = app.injector.instanceOf[DefaultCookieSigner]
+  val mockHost = WiremockHelper.wiremockHost
+  val mockPort = WiremockHelper.wiremockPort
+  val mockUrl = s"http://$mockHost:$mockPort"
+  val regId = "3"
 
   override def beforeEach() {
     resetWiremock()
   }
-
-  val regId = "3"
 
   "Loading a page" should {
     "redirect to post-sign-in" when {
       "sessionId is invalid" in {
         setupSimpleAuthMocks()
         stubSuccessfulLogin()
-        stubSessionCacheMetadata(SessionId, regId)
+        cacheCustomerProfile(regId)
 
         stubGet(s"/paye-registration/$regId/company-details", 404, "")
         stubGet(s"/paye-registration/$regId/contact-correspond-paye", 404, "")
@@ -105,7 +98,7 @@ class PAYESessionIDFilterISpec extends IntegrationSpecBase
       "sessionId is Valid" in {
         setupSimpleAuthMocks()
         stubSuccessfulLogin()
-        stubSessionCacheMetadata(SessionId, regId)
+        cacheCustomerProfile(regId)
 
         stubGet(s"/paye-registration/$regId/company-details", 404, "")
         stubGet(s"/paye-registration/$regId/contact-correspond-paye", 404, "")

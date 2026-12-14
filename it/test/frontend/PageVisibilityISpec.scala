@@ -16,24 +16,22 @@
 
 package frontend
 
+import com.github.tomakehurst.wiremock.stubbing.StubMapping
 import controllers.userJourney.routes
-import itutil.{CachingStub, IntegrationSpecBase, LoginStub, WiremockHelper}
+import itutil._
 import org.scalatest.BeforeAndAfterEach
 import play.api.Application
 import play.api.http.HeaderNames
 import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.libs.crypto.DefaultCookieSigner
-import play.api.libs.json.Json
+import play.api.libs.json.{JsObject, Json}
 
 class PageVisibilityISpec extends IntegrationSpecBase
   with LoginStub
-  with CachingStub
+  with DataCacheStub
+  with SessionStub
   with BeforeAndAfterEach
   with WiremockHelper {
-
-  val mockHost: String = WiremockHelper.wiremockHost
-  val mockPort: Int = WiremockHelper.wiremockPort
-  val mockUrl: String = s"http://$mockHost:$mockPort"
 
   lazy val config: Map[String, String] = Map(
     "microservice.services.auth.host" -> s"$mockHost",
@@ -42,28 +40,22 @@ class PageVisibilityISpec extends IntegrationSpecBase
     "auditing.consumer.baseUri.port" -> s"$mockPort",
     "microservice.services.paye-registration.host" -> s"$mockHost",
     "microservice.services.paye-registration.port" -> s"$mockPort",
-    "microservice.services.cachable.session-cache.host" -> s"$mockHost",
-    "microservice.services.cachable.session-cache.port" -> s"$mockPort",
-    "microservice.services.cachable.session-cache.domain" -> "keystore",
-    "microservice.services.cachable.short-lived-cache.host" -> s"$mockHost",
-    "microservice.services.cachable.short-lived-cache.port" -> s"$mockPort",
-    "microservice.services.cachable.short-lived-cache.domain" -> "save4later",
     "mongodb.uri" -> s"$mongoUri"
   )
-
   override lazy val app: Application = new GuiceApplicationBuilder()
     .configure(config)
     .build
-
   lazy val defaultCookieSigner: DefaultCookieSigner = app.injector.instanceOf[DefaultCookieSigner]
+  val mockHost: String = WiremockHelper.wiremockHost
+  val mockPort: Int = WiremockHelper.wiremockPort
+  val mockUrl: String = s"http://$mockHost:$mockPort"
+  val regId = "98765"
 
-  override def beforeEach() {
+  override def beforeEach(): Unit = {
     resetWiremock()
   }
 
-  val regId = "98765"
-
-  def stubCompanyDetailsBackendFetch() = {
+  def stubCompanyDetailsBackendFetch(): StubMapping = {
     val roDoc = s"""{"line1":"1", "line2":"2", "postCode":"TE1 1ST"}"""
     val payeDoc =
       s"""{
@@ -75,9 +67,19 @@ class PageVisibilityISpec extends IntegrationSpecBase
     stubGet(s"/paye-registration/$regId/company-details", 200, payeDoc)
   }
 
-  def stubEmptyNatureOfBusiness() = stubGet(s"/paye-registration/$regId/sic-codes", 200, "[]")
+  def stubDataCacheWithCompanyProfile(): Unit = {
+    val roDoc = s"""{"line1":"1", "line2":"2", "postCode":"TE1 1ST"}"""
+    val payeDoc =s"""{
+         |  "companyName" : "TstCompanyName",
+         |  "roAddress": $roDoc
+         |}
+         |""".stripMargin
+    saveDataCache[JsObject](regId,"CompanyDetails", Json.parse(payeDoc).as[JsObject])
+  }
 
-  def currentProfileJsonString(regSubmitted: Option[Boolean], regId: String = "12345") = Json.parse(
+  def stubEmptyNatureOfBusiness(): StubMapping = stubGet(s"/paye-registration/$regId/sic-codes", 200, "[]")
+
+  def currentProfileJsonString(regSubmitted: Option[Boolean], regId: String = "12345"): String = Json.parse(
     s"""{
        | "CurrentProfile": {
        |    "registrationID":"$regId",
@@ -98,17 +100,11 @@ class PageVisibilityISpec extends IntegrationSpecBase
 
       stubSuccessfulLogin()
 
-      //      stubKeystoreGet(SessionId, currentProfileJsonString(regSubmitted = Some(false), regId = regId))
-      stubSessionCacheMetadata(SessionId, regId)
-
-      stubGet(s"/save4later/paye-registration-frontend/$regId", 404, "")
+      cacheCustomerProfile(regId)
 
       stubEmptyNatureOfBusiness()
 
       stubCompanyDetailsBackendFetch()
-
-      val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
-      stubPut(s"/save4later/paye-registration-frontend/$regId/data/CompanyDetails", 200, dummyS4LResponse)
 
       val fResponse = buildClient("/what-company-does").
         withHttpHeaders(HeaderNames.COOKIE -> getSessionCookie(sessionID = SessionId)).
@@ -124,18 +120,11 @@ class PageVisibilityISpec extends IntegrationSpecBase
 
       stubSuccessfulLogin()
 
-
-      stubSessionCacheMetadata(SessionId, regId)
-      //      stubKeystoreGet(SessionId, currentProfileJsonString(regSubmitted = None, regId = regId))
-
-      stubGet(s"/save4later/paye-registration-frontend/$regId", 404, "")
+      cacheCustomerProfile(regId)
 
       stubEmptyNatureOfBusiness()
 
       stubCompanyDetailsBackendFetch()
-
-      val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
-      stubPut(s"/save4later/paye-registration-frontend/$regId/data/CompanyDetails", 200, dummyS4LResponse)
 
       val fResponse = buildClient("/what-company-does").
         withHttpHeaders(HeaderNames.COOKIE -> getSessionCookie()).
@@ -151,17 +140,12 @@ class PageVisibilityISpec extends IntegrationSpecBase
 
       stubSuccessfulLogin()
 
-      stubSessionCacheMetadata(SessionId, regId, true)
-      //      stubKeystoreGet(SessionId, currentProfileJsonString(regSubmitted = Some(true), regId = regId))
-
-      stubGet(s"/save4later/paye-registration-frontend/$regId", 404, "")
+      cacheCustomerProfile(regId, submitted = true)
 
       stubEmptyNatureOfBusiness()
 
       stubCompanyDetailsBackendFetch()
-
-      val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
-      stubPut(s"/save4later/paye-registration-frontend/$regId/data/CompanyDetails", 200, dummyS4LResponse)
+      stubDataCacheWithCompanyProfile()
 
       val fResponse = buildClient("/what-company-does").
         withHttpHeaders(HeaderNames.COOKIE -> getSessionCookie()).
@@ -181,14 +165,9 @@ class PageVisibilityISpec extends IntegrationSpecBase
 
       stubSuccessfulLogin()
 
-      stubSessionCacheMetadata(SessionId, regId, true)
-      //      stubKeystoreGet(SessionId, currentProfileJsonString(regSubmitted = Some(true), regId = regId))
-
-      stubGet(s"/save4later/paye-registration-frontend/$regId", 404, "")
+      cacheCustomerProfile(regId)
 
       stubGet(s"/paye-registration/$regId/acknowledgement-reference", 200, "\"ackRef\"")
-
-      stubDelete(s"/save4later/paye-registration-frontend/$regId", 200, "")
 
       val fResponse = buildClient("/application-submitted").
         withHttpHeaders(HeaderNames.COOKIE -> getSessionCookie()).

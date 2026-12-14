@@ -23,6 +23,7 @@ import org.mockito.Mockito.when
 import play.api.mvc.Results.Ok
 import play.api.mvc.{MessagesControllerComponents, Result}
 import play.api.test.FakeRequest
+import services.SessionCacheService
 import uk.gov.hmrc.auth.core.AffinityGroup.{Individual, Organisation}
 import uk.gov.hmrc.auth.core.{AffinityGroup, InsufficientConfidenceLevel}
 
@@ -37,7 +38,7 @@ class PayeBaseControllerSpec extends PayeComponentSpec with PayeFakedApp {
       override val redirectToPostSign = MockAuthRedirects.redirectToPostSign
       override val messagesApi = injMessagesApi
       override val authConnector = mockAuthConnector
-      override val keystoreConnector = mockKeystoreConnector
+      override val sessionCacheService: SessionCacheService = mockSessionCacheService
       override val incorporationInformationConnector = mockIncorpInfoConnector
       override val payeRegistrationService = mockPayeRegService
       override implicit val ec: ExecutionContext = scala.concurrent.ExecutionContext.Implicits.global
@@ -89,7 +90,7 @@ class PayeBaseControllerSpec extends PayeComponentSpec with PayeFakedApp {
         when(mockAuthConnector.authorise[Unit](ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
           .thenReturn(Future.successful(()))
 
-        when(mockKeystoreConnector.fetchAndGet[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+        when(mockSessionCacheService.get[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
           .thenReturn(Future.successful(Fixtures.validCurrentProfile))
 
         val result: Future[Result] = testBaseController.isAuthorisedWithProfile {
@@ -110,9 +111,9 @@ class PayeBaseControllerSpec extends PayeComponentSpec with PayeFakedApp {
         when(mockAuthConnector.authorise[Unit](ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
           .thenReturn(Future.successful(()))
 
-        when(mockKeystoreConnector.fetchAndGet[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+        when(mockSessionCacheService.get[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
           .thenReturn(Future.successful(None))
-        when(mockKeystoreConnector.fetchAndGetFromKeystore(ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any()))
+        when(mockSessionCacheService.get(ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
           .thenReturn(Future.successful(None))
 
         val result: Future[Result] = testBaseController.isAuthorisedWithProfile {

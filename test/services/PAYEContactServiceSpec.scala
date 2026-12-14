@@ -23,12 +23,13 @@ import models.view.{PAYEContactDetails, CompanyDetails => CompanyDetailsView, PA
 import models.{Address, DigitalContactDetails}
 import org.mockito.ArgumentMatchers
 import org.mockito.Mockito.when
-import play.api.libs.json.Format
+import play.api.libs.json.{Format, JsObject}
 import play.api.test.FakeRequest
-import uk.gov.hmrc.http.cache.client.CacheMap
 import uk.gov.hmrc.http.{HeaderCarrier, HttpResponse, UpstreamErrorResponse}
+import uk.gov.hmrc.mongo.cache.CacheItem
 import uk.gov.hmrc.play.audit.http.connector.AuditResult
 
+import java.time.Instant
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.{ExecutionContext, Future}
 
@@ -36,18 +37,18 @@ class PAYEContactServiceSpec extends PayeComponentSpec {
   val returnHttpResponse = HttpResponse(200, "")
 
   implicit val request: FakeRequest[_] = FakeRequest()
+  val testRegId = "54321"
+  val blankKeyCacheItem: CacheItem = CacheItem("key",JsObject.empty,Instant.now,Instant.now)
 
   class Setup {
     val service = new PAYEContactService(
       mockPAYERegConnector,
-      mockS4LService,
+      mockDataCacheService,
       mockCompanyDetailsService,
       mockPrepopulationService,
       mockAuditService
     )(global)
   }
-
-  val testRegId = "54321"
 
   "Calling viewToAPI" should {
 
@@ -223,28 +224,28 @@ class PAYEContactServiceSpec extends PayeComponentSpec {
 
   "Calling getPAYEContact" should {
     "return the correct View response when PAYE Contact are returned from s4l" in new Setup {
-      when(mockS4LService.fetchAndGet[PAYEContactView](ArgumentMatchers.anyString(), ArgumentMatchers.anyString())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+      when(mockDataCacheService.fetchForm[PAYEContactView](ArgumentMatchers.anyString(), ArgumentMatchers.anyString())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(Some(Fixtures.validPAYEContactView)))
 
       await(service.getPAYEContact(testRegId)) mustBe Fixtures.validPAYEContactView
     }
 
     "return the correct View response when PAYE Contact are returned from the connector" in new Setup {
-      when(mockS4LService.fetchAndGet[PAYEContactView](ArgumentMatchers.anyString(), ArgumentMatchers.anyString())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+      when(mockDataCacheService.fetchForm[PAYEContactView](ArgumentMatchers.anyString(), ArgumentMatchers.anyString())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(None))
 
       when(mockPAYERegConnector.getPAYEContact(ArgumentMatchers.anyString())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(Some(Fixtures.validPAYEContactAPI)))
 
-      when(mockS4LService.saveForm[PAYEContactView](ArgumentMatchers.anyString(), ArgumentMatchers.any(), ArgumentMatchers.anyString())
-        (ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[PAYEContactView]](), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(CacheMap("key", Map.empty)))
+      when(mockDataCacheService.saveForm[PAYEContactView](ArgumentMatchers.anyString(), ArgumentMatchers.any(), ArgumentMatchers.any())
+        (ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[PAYEContactView]]()))
+        .thenReturn(Future.successful(blankKeyCacheItem))
 
       await(service.getPAYEContact(testRegId)) mustBe Fixtures.validPAYEContactView
     }
 
     "throw an UpstreamErrorResponse when a 403 response is returned from the connector" in new Setup {
-      when(mockS4LService.fetchAndGet[PAYEContactView](ArgumentMatchers.anyString(), ArgumentMatchers.anyString())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+      when(mockDataCacheService.fetchForm[PAYEContactView](ArgumentMatchers.anyString(), ArgumentMatchers.anyString())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(None))
 
       when(mockPAYERegConnector.getPAYEContact(ArgumentMatchers.contains("54321"))(ArgumentMatchers.any(), ArgumentMatchers.any()))
@@ -261,7 +262,7 @@ class PAYEContactServiceSpec extends PayeComponentSpec {
     }
 
     "return the correct View response when PAYE Contact are returned from Prepopulation" in new Setup {
-      when(mockS4LService.fetchAndGet[PAYEContactView](ArgumentMatchers.anyString(), ArgumentMatchers.anyString())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+      when(mockDataCacheService.fetchForm[PAYEContactView](ArgumentMatchers.anyString(), ArgumentMatchers.anyString())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(None))
       when(mockPAYERegConnector.getPAYEContact(ArgumentMatchers.anyString())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(None))
@@ -269,15 +270,15 @@ class PAYEContactServiceSpec extends PayeComponentSpec {
       when(mockPrepopulationService.getPAYEContactDetails(ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any()))
         .thenReturn(Future.successful(Fixtures.validPAYEContactView.contactDetails))
 
-      when(mockS4LService.saveForm[PAYEContactView](ArgumentMatchers.anyString(), ArgumentMatchers.any(), ArgumentMatchers.anyString())
-        (ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[PAYEContactView]](), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(CacheMap("key", Map.empty)))
+      when(mockDataCacheService.saveForm[PAYEContactView](ArgumentMatchers.anyString(), ArgumentMatchers.anyString(), ArgumentMatchers.any())
+        (ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[PAYEContactView]]()))
+        .thenReturn(Future.successful(blankKeyCacheItem))
 
       await(service.getPAYEContact(testRegId)) mustBe Fixtures.validPAYEContactView.copy(correspondenceAddress = None)
     }
 
     "return None when no PAYE Contact are returned from the connector and Prepopulation" in new Setup {
-      when(mockS4LService.fetchAndGet[PAYEContactView](ArgumentMatchers.anyString(), ArgumentMatchers.anyString())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+      when(mockDataCacheService.fetchForm[PAYEContactView](ArgumentMatchers.anyString(), ArgumentMatchers.anyString())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(None))
       when(mockPAYERegConnector.getPAYEContact(ArgumentMatchers.anyString())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(None))
@@ -285,9 +286,9 @@ class PAYEContactServiceSpec extends PayeComponentSpec {
       when(mockPrepopulationService.getPAYEContactDetails(ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any()))
         .thenReturn(Future.successful(None))
 
-      when(mockS4LService.saveForm[PAYEContactView](ArgumentMatchers.anyString(), ArgumentMatchers.any(), ArgumentMatchers.anyString())
-        (ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[PAYEContactView]](), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(CacheMap("key", Map.empty)))
+      when(mockDataCacheService.saveForm[PAYEContactView](ArgumentMatchers.anyString(), ArgumentMatchers.anyString(), ArgumentMatchers.any())
+        (ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[PAYEContactView]]()))
+        .thenReturn(Future.successful(blankKeyCacheItem))
 
       await(service.getPAYEContact(testRegId)) mustBe Fixtures.emptyPAYEContactView
     }
@@ -314,7 +315,7 @@ class PAYEContactServiceSpec extends PayeComponentSpec {
     "return a success response when the upsert completes successfully" in new Setup {
       when(mockPAYERegConnector.upsertPAYEContact(ArgumentMatchers.contains("54321"), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(Fixtures.validPAYEContactAPI))
-      when(mockS4LService.clear(ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any()))
+      when(mockDataCacheService.clearCache(ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier]()))
         .thenReturn(Future.successful(returnHttpResponse))
 
       await(service.submitPAYEContact(PAYEContactView(Some(tstContactDetails), Some(tstCorrespondenceAddress)), "54321")).
@@ -322,9 +323,10 @@ class PAYEContactServiceSpec extends PayeComponentSpec {
     }
 
     "return a success response when successfully saving to S4L" in new Setup {
-      when(mockS4LService.saveForm[PAYEContactView](ArgumentMatchers.contains(CacheKeys.PAYEContact.toString), ArgumentMatchers.any(), ArgumentMatchers.anyString())
-        (ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[PAYEContactView]](), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(CacheMap("key", Map.empty)))
+      when(mockDataCacheService.saveForm[PAYEContactView]( ArgumentMatchers.anyString(),
+        ArgumentMatchers.contains(CacheKeys.PAYEContact.toString),ArgumentMatchers.any())
+        (ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[PAYEContactView]]()))
+        .thenReturn(Future.successful(blankKeyCacheItem))
 
       await(service.submitPAYEContact(PAYEContactView(Some(tstContactDetails), None), "54321")).
         mustBe(DownstreamOutcome.Success)
@@ -442,11 +444,12 @@ class PAYEContactServiceSpec extends PayeComponentSpec {
     "save a copy of paye contact (no audit)" in new Setup {
       implicit val request = FakeRequest()
 
-      when(mockS4LService.fetchAndGet[PAYEContactView](ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any()))
+      when(mockDataCacheService.fetchForm[PAYEContactView](ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any()))
         .thenReturn(Future.successful(Some(PAYEContactView(Some(tstContactDetails), None))))
 
-      when(mockS4LService.saveForm[PAYEContactView](ArgumentMatchers.contains(CacheKeys.PAYEContact.toString), ArgumentMatchers.any(), ArgumentMatchers.anyString())(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(CacheMap("key", Map.empty)))
+      when(mockDataCacheService.saveForm[PAYEContactView](ArgumentMatchers.contains("12345"), ArgumentMatchers.contains(CacheKeys.PAYEContact.toString),
+        ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+        .thenReturn(Future.successful(blankKeyCacheItem))
 
       when(mockPrepopulationService.saveContactDetails(ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(tstContactDetails))
@@ -457,13 +460,17 @@ class PAYEContactServiceSpec extends PayeComponentSpec {
     "save a copy of paye contact" in new Setup {
       implicit val request = FakeRequest()
 
-      when(mockS4LService.fetchAndGet[PAYEContactView](ArgumentMatchers.contains(CacheKeys.PAYEContact.toString), ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[PAYEContactView]]()))
+      when(mockDataCacheService.fetchForm[PAYEContactView](ArgumentMatchers.anyString(),
+        ArgumentMatchers.contains(CacheKeys.PAYEContact.toString))(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[PAYEContactView]]()))
         .thenReturn(Future.successful(Some(PAYEContactView(None, None))))
 
-      when(mockS4LService.saveForm[PAYEContactView](ArgumentMatchers.contains(CacheKeys.PAYEContact.toString), ArgumentMatchers.any(), ArgumentMatchers.anyString())(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(CacheMap("key", Map.empty)))
+      when(mockDataCacheService.saveForm[PAYEContactView](ArgumentMatchers.anyString(), ArgumentMatchers.contains(CacheKeys.PAYEContact.toString),
+        ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+        .thenReturn(Future.successful(blankKeyCacheItem))
 
-      when(mockAuditService.auditPAYEContactDetails(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any[ExecutionContext]))
+      when(mockAuditService.auditPAYEContactDetails(ArgumentMatchers.any(),
+        ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(),
+        ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any[ExecutionContext]))
         .thenReturn(Future.successful(AuditResult.Success))
 
       when(mockPrepopulationService.saveContactDetails(ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
@@ -484,10 +491,14 @@ class PAYEContactServiceSpec extends PayeComponentSpec {
     )
 
     "save a copy of paye contact" in new Setup {
-      when(mockS4LService.fetchAndGet[PAYEContactView](ArgumentMatchers.contains(CacheKeys.PAYEContact.toString), ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[PAYEContactView]]()))
+      when(mockDataCacheService.fetchForm[PAYEContactView](ArgumentMatchers.any(),
+        ArgumentMatchers.contains(CacheKeys.PAYEContact.toString))(ArgumentMatchers.any[HeaderCarrier](),
+        ArgumentMatchers.any[Format[PAYEContactView]]()))
         .thenReturn(Future.successful(Some(PAYEContactView(None, None))))
-      when(mockS4LService.saveForm[PAYEContactView](ArgumentMatchers.contains(CacheKeys.PAYEContact.toString), ArgumentMatchers.any(), ArgumentMatchers.anyString())(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(CacheMap("key", Map.empty)))
+      when(mockDataCacheService.saveForm[PAYEContactView](ArgumentMatchers.anyString(),
+        ArgumentMatchers.contains(CacheKeys.PAYEContact.toString),
+        ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+        .thenReturn(Future.successful(blankKeyCacheItem))
 
       await(service.submitCorrespondence("54321", tstCorrespondenceAddress)) mustBe DownstreamOutcome.Success
     }

@@ -32,14 +32,14 @@ import scala.concurrent.{ExecutionContext, Future}
 
 class CompanyDetailsService @Inject()(val payeRegConnector: PAYERegistrationConnector,
                                           val incorpInfoService: IncorporationInformationService,
-                                          val s4LService: S4LService,
+                                          val dataCacheService: DataCacheService,
                                           val compRegConnector: CompanyRegistrationConnector,
                                           val prepopService: PrepopulationService,
                                           val auditService: AuditService
                                          )(implicit val appConfig: AppConfig,implicit val ec: ExecutionContext) extends RegistrationAllowlist {
 
   def getCompanyDetails(regId: String, txId: String)(implicit hc: HeaderCarrier, request: Request[_]): Future[CompanyDetailsView] = {
-    s4LService.fetchAndGet[CompanyDetailsView](CacheKeys.CompanyDetails.toString, regId) flatMap {
+    dataCacheService.fetchForm[CompanyDetailsView](regId, CacheKeys.CompanyDetails.toString) flatMap {
       case Some(companyDetails) => Future.successful(companyDetails)
       case None => for {
         oDetails <- ifRegIdNotAllowlisted(regId) {
@@ -56,7 +56,7 @@ class CompanyDetailsService @Inject()(val payeRegConnector: PAYERegistrationConn
       oCoHoCompanyDetails <- incorpInfoService.getCompanyDetails(regId, txId) map (Some(_)) recover { case _ => None }
       companyDetails <- getCompanyDetails(regId, txId)
       details = oCoHoCompanyDetails.map(ch => companyDetails.copy(companyName = ch.companyName, roAddress = ch.roAddress)).getOrElse(companyDetails)
-      _ <- s4LService.saveForm[CompanyDetailsView](CacheKeys.CompanyDetails.toString, details, regId)
+      _ <- dataCacheService.saveForm[CompanyDetailsView](regId, CacheKeys.CompanyDetails.toString, details)
     } yield details
   }
 
@@ -77,7 +77,7 @@ class CompanyDetailsService @Inject()(val payeRegConnector: PAYERegistrationConn
   }
 
   private def saveToS4L(viewData: CompanyDetailsView, regId: String)(implicit hc: HeaderCarrier, request: Request[_]): Future[CompanyDetailsView] = {
-    s4LService.saveForm[CompanyDetailsView](CacheKeys.CompanyDetails.toString, viewData, regId).map(_ => viewData)
+    dataCacheService.saveForm[CompanyDetailsView](regId, CacheKeys.CompanyDetails.toString, viewData).map(_ => viewData)
   }
 
   private[services] def saveCompanyDetails(viewModel: CompanyDetailsView, regId: String)
@@ -88,7 +88,7 @@ class CompanyDetailsService @Inject()(val payeRegConnector: PAYERegistrationConn
       completeAPI =>
         for {
           details <- payeRegConnector.upsertCompanyDetails(regId, completeAPI)
-          clearData <- s4LService.clear(regId)
+          clearData <- dataCacheService.clearCache(regId)
         } yield DownstreamOutcome.Success
     )
   }

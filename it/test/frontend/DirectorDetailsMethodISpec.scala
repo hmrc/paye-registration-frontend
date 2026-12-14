@@ -16,25 +16,22 @@
 
 package frontend
 
-import itutil.{CachingStub, IntegrationSpecBase, LoginStub, WiremockHelper}
+import itutil._
 import org.jsoup.Jsoup
 import org.scalatest.BeforeAndAfterEach
 import play.api.Application
 import play.api.http.HeaderNames
 import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.libs.crypto.DefaultCookieSigner
+import uk.gov.hmrc.mongo.cache.DataKey
 
 class DirectorDetailsMethodISpec extends IntegrationSpecBase
   with LoginStub
-  with CachingStub
+  with SessionStub
   with BeforeAndAfterEach
   with WiremockHelper {
 
-  val mockHost = WiremockHelper.wiremockHost
-  val mockPort = WiremockHelper.wiremockPort
-  val mockUrl = s"http://$mockHost:$mockPort"
-
-  lazy val config = Map(
+  lazy val config: Map[String, String] = Map(
     "play.filters.csrf.header.bypassHeaders.X-Requested-With" -> "*",
     "play.filters.csrf.header.bypassHeaders.Csrf-Token" -> "nocheck",
     "auditing.consumer.baseUri.host" -> s"$mockHost",
@@ -42,9 +39,6 @@ class DirectorDetailsMethodISpec extends IntegrationSpecBase
     "microservice.services.cachable.session-cache.host" -> s"$mockHost",
     "microservice.services.cachable.session-cache.port" -> s"$mockPort",
     "microservice.services.cachable.session-cache.domain" -> "keystore",
-    "microservice.services.cachable.short-lived-cache.host" -> s"$mockHost",
-    "microservice.services.cachable.short-lived-cache.port" -> s"$mockPort",
-    "microservice.services.cachable.short-lived-cache.domain" -> "save4later",
     "microservice.services.auth.host" -> s"$mockHost",
     "microservice.services.auth.port" -> s"$mockPort",
     "microservice.services.paye-registration.host" -> s"$mockHost",
@@ -61,19 +55,19 @@ class DirectorDetailsMethodISpec extends IntegrationSpecBase
     "defaultOfficerList" -> "WwogICAgewogICAgICAibmFtZSIgOiAidGVzdCIsCiAgICAgICJuYW1lX2VsZW1lbnRzIiA6IHsKICAgICAgICAiZm9yZW5hbWUiIDogInRlLHN0MSIsCiAgICAgICAgIm90aGVyX2ZvcmVuYW1lcyIgOiAidGUsc3QxMSIsCiAgICAgICAgInN1cm5hbWUiIDogInRlc3QsYSIsCiAgICAgICAgInRpdGxlIiA6ICJNLC5yIgogICAgICB9LAogICAgICAib2ZmaWNlcl9yb2xlIiA6ICJkaXJlY3RvciIKICAgIH0sIHsKICAgICAgIm5hbWUiIDogInRlc3QiLAogICAgICAibmFtZV9lbGVtZW50cyIgOiB7CiAgICAgICAgImZvcmVuYW1lIiA6ICJ0ZXN0MiIsCiAgICAgICAgIm90aGVyX2ZvcmVuYW1lcyIgOiAidGVzdDIyIiwKICAgICAgICAic3VybmFtZSIgOiAidGVzdGIiLAogICAgICAgICJ0aXRsZSIgOiAiTXIiCiAgICAgIH0sCiAgICAgICJvZmZpY2VyX3JvbGUiIDogImRpcmVjdG9yIgogICAgfSwgewogICAgICAibmFtZSIgOiAidGVzdCIsCiAgICAgICJuYW1lX2VsZW1lbnRzIiA6IHsKICAgICAgICAiZm9yZW5hbWUiIDogInRlc3QzIiwKICAgICAgICAib3RoZXJfZm9yZW5hbWVzIiA6ICJ0ZXN0MzMiLAogICAgICAgICJzdXJuYW1lIiA6ICJ0ZXN0YyIsCiAgICAgICAgInRpdGxlIiA6ICJUZXN0IFRpdGxlIFRoYXQgSXMgTW9yZSBUaGFuIFR3ZW50eSBDaGFycyIKICAgICAgfSwKICAgICAgIm9mZmljZXJfcm9sZSIgOiAiZGlyZWN0b3IiCiAgICB9CiAgXQ==",
     "mongodb.uri" -> s"$mongoUri"
   )
-
   override lazy val app: Application = new GuiceApplicationBuilder()
     .configure(config)
     .build()
-
   lazy val defaultCookieSigner: DefaultCookieSigner = app.injector.instanceOf[DefaultCookieSigner]
+  val mockHost = WiremockHelper.wiremockHost
+  val mockPort = WiremockHelper.wiremockPort
+  val mockUrl = s"http://$mockHost:$mockPort"
+  val regId = "3"
+  val companyName = "Foo Ltd"
 
   override def beforeEach() {
     resetWiremock()
   }
-
-  val regId = "3"
-  val companyName = "Foo Ltd"
 
   "GET Director Details" should {
     "show the page with a default list of Directors if the regId is part of the allow-list" in {
@@ -81,13 +75,12 @@ class DirectorDetailsMethodISpec extends IntegrationSpecBase
 
       setupSimpleAuthMocks()
       stubSuccessfulLogin()
-      stubPayeRegDocumentStatus(regIdAllowlisted)
-      stubSessionCacheMetadata(SessionId, regIdAllowlisted)
+      cacheCustomerProfile(regIdAllowlisted)
 
       stubGet(s"/save4later/paye-registration-frontend/$regIdAllowlisted", 404, "")
 
       val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
-      stubPut(s"/save4later/paye-registration-frontend/$regIdAllowlisted/data/DirectorDetails", 200, dummyS4LResponse)
+      cacheSessionData(DataKey("DirectorDetails"), dummyS4LResponse)
       val fResponse = buildClient("/director-national-insurance-number").
         withHttpHeaders(HeaderNames.COOKIE -> getSessionCookie()).
         get()
@@ -115,16 +108,14 @@ class DirectorDetailsMethodISpec extends IntegrationSpecBase
 
       stubSuccessfulLogin()
 
-      stubPayeRegDocumentStatus(regId)
-
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       stubGet(s"/save4later/paye-registration-frontend/$regId", 404, "")
 
       stubGet(s"/paye-registration/$regId/directors", 404, "")
 
       val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
-      stubPut(s"/save4later/paye-registration-frontend/$regId/data/DirectorDetails", 200, dummyS4LResponse)
+      cacheSessionData(DataKey("DirectorDetails"), dummyS4LResponse)
 
       val tstOfficerListJson =
         """
@@ -177,16 +168,14 @@ class DirectorDetailsMethodISpec extends IntegrationSpecBase
 
       stubSuccessfulLogin()
 
-      stubPayeRegDocumentStatus(regId)
-
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       stubGet(s"/save4later/paye-registration-frontend/$regId", 404, "")
 
       stubGet(s"/paye-registration/$regId/directors", 404, "")
 
       val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
-      stubPut(s"/save4later/paye-registration-frontend/$regId/data/DirectorDetails", 200, dummyS4LResponse)
+      cacheSessionData(DataKey("DirectorDetails"), dummyS4LResponse)
 
       val tstOfficerListJson =
         """
@@ -259,16 +248,14 @@ class DirectorDetailsMethodISpec extends IntegrationSpecBase
 
       stubSuccessfulLogin()
 
-      stubPayeRegDocumentStatus(regId)
-
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       stubGet(s"/save4later/paye-registration-frontend/$regId", 404, "")
 
       stubGet(s"/paye-registration/$regId/directors", 404, "")
 
       val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
-      stubPut(s"/save4later/paye-registration-frontend/$regId/data/DirectorDetails", 200, dummyS4LResponse)
+      cacheSessionData(DataKey("DirectorDetails"), dummyS4LResponse)
 
       stubGet(s"/incorporation-information/12345/officer-list", 404, "")
 

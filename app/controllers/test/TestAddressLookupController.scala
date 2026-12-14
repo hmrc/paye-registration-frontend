@@ -17,7 +17,7 @@
 package controllers.test
 
 import config.AppConfig
-import connectors.{IncorporationInformationConnector, KeystoreConnector}
+import connectors.IncorporationInformationConnector
 import controllers.{AuthRedirectUrls, PayeBaseController}
 import enums.DownstreamOutcome
 import models.Address
@@ -29,10 +29,9 @@ import javax.inject.Inject
 import scala.concurrent.ExecutionContext
 
 class TestAddressLookupController @Inject()(val companyDetailsService: CompanyDetailsService,
-                                                val keystoreConnector: KeystoreConnector,
+                                                val sessionCacheService: SessionCacheService,
                                                 val payeContactService: PAYEContactService,
                                                 val authConnector: AuthConnector,
-                                                val s4LService: S4LService,
                                                 val incorpInfoService: IncorporationInformationService,
                                                 val prepopService: PrepopulationService,
                                                 val incorporationInformationConnector: IncorporationInformationConnector,

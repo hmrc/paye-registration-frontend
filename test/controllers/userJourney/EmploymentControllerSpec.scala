@@ -48,7 +48,7 @@ class EmploymentControllerSpec extends PayeComponentSpec with PayeFakedApp {
   val testController = new EmploymentController(
     mockEmploymentService,
     mockThresholdService,
-    mockKeystoreConnector,
+    mockSessionCacheService,
     mockAuthConnector,
     mockIncorpInfoService,
     mockIncorpInfoConnector,

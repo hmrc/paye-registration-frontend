@@ -42,8 +42,7 @@ class NatureOfBusinessControllerSpec extends PayeComponentSpec with PayeFakedApp
   class Setup {
     val testController: NatureOfBusinessController = new NatureOfBusinessController(
       mockNatureOfBusinessService,
-      mockKeystoreConnector,
-      mockS4LService,
+      mockSessionCacheService,
       mockCompanyDetailsService,
       mockIncorpInfoService,
       mockAuthConnector,

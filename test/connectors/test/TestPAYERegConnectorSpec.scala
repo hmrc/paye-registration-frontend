@@ -19,11 +19,13 @@ package connectors.test
 import config.AppConfig
 import enums.DownstreamOutcome
 import helpers.PayeComponentSpec
+import mock.SessionCacheServiceMock
 import models.api.PAYERegistration
 import org.mockito.ArgumentMatchers
 import org.mockito.Mockito.when
 import play.api.libs.json.JsObject
 import play.api.test.FakeRequest
+import services.SessionCacheService
 import uk.gov.hmrc.http.{HeaderCarrier, HttpResponse}
 
 import scala.concurrent.{ExecutionContext, Future}
@@ -33,13 +35,14 @@ class TestPAYERegConnectorSpec extends PayeComponentSpec {
   implicit val request: FakeRequest[_] = FakeRequest()
   val config: AppConfig = app.injector.instanceOf[AppConfig]
 
-  class Setup extends CodeMocks {
+  class Setup extends CodeMocks with SessionCacheServiceMock {
     val connector: TestPAYERegConnector = new TestPAYERegConnector(
       mockPAYERegConnector, mockHttpClient, config, ec
     ) {
       override val payeRegUrl: String = "tst-url"
       override implicit val ec: ExecutionContext = scala.concurrent.ExecutionContext.Implicits.global
     }
+    override val mockSessionCacheService: SessionCacheService =  mock[SessionCacheService]
   }
 
   "Calling addPAYERegistration" should {
@@ -60,7 +63,8 @@ class TestPAYERegConnectorSpec extends PayeComponentSpec {
 
   "Calling addTestCompanyDetails" should {
     "return a successful outcome for a successful add of Company Details" in new Setup {
-      mockFetchCurrentProfile("54321")
+
+      mockSessionCacheGet("54321", Fixtures.someProfileFor("54321"))
 
       when(mockPAYERegConnector.upsertCompanyDetails(ArgumentMatchers.contains("54321"), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(Fixtures.validCompanyDetailsAPI))
@@ -69,7 +73,7 @@ class TestPAYERegConnectorSpec extends PayeComponentSpec {
     }
 
     "return a failed outcome for an unsuccessful add of Company Details" in new Setup {
-      mockFetchCurrentProfile("54321")
+      mockSessionCacheGet("54321", Fixtures.someProfileFor("54321"))
 
       when(mockPAYERegConnector.upsertCompanyDetails(ArgumentMatchers.contains("54321"), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.failed(new RuntimeException("tst")))
@@ -80,7 +84,7 @@ class TestPAYERegConnectorSpec extends PayeComponentSpec {
 
   "Calling addTestPAYEContact" should {
     "return a successful outcome for a successful add of PAYE Contact" in new Setup {
-      mockFetchCurrentProfile("54321")
+      mockSessionCacheGet("54321", Fixtures.someProfileFor("54321"))
 
       when(mockPAYERegConnector.upsertPAYEContact(ArgumentMatchers.contains("54321"), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(Fixtures.validPAYEContactAPI))
@@ -89,7 +93,7 @@ class TestPAYERegConnectorSpec extends PayeComponentSpec {
     }
 
     "return a failed outcome for an unsuccessful add of PAYE Contact" in new Setup {
-      mockFetchCurrentProfile("54321")
+      mockSessionCacheGet("54321", Fixtures.someProfileFor("54321"))
 
       when(mockPAYERegConnector.upsertPAYEContact(ArgumentMatchers.contains("54321"), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.failed(new RuntimeException("tst")))

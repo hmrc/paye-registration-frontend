@@ -43,8 +43,7 @@ class DirectorDetailsControllerSpec extends PayeComponentSpec with PayeFakedApp 
   class Setup {
     val testController = new DirectorDetailsController(
       mockDirectorDetailService,
-      mockKeystoreConnector,
-      mockS4LService,
+      mockSessionCacheService,
       mockCompanyDetailsService,
       mockIncorpInfoService,
       mockAuthConnector,

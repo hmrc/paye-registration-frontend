@@ -17,7 +17,7 @@
 package controllers.userJourney
 
 import config.AppConfig
-import connectors.{IncorporationInformationConnector, KeystoreConnector}
+import connectors.IncorporationInformationConnector
 import controllers.{AuthRedirectUrls, PayeBaseController}
 import forms.employmentDetails._
 import models.view._
@@ -35,7 +35,7 @@ import scala.concurrent.{ExecutionContext, Future}
 @Singleton
 class EmploymentController @Inject()(employmentService: EmploymentService,
                                      thresholdService: ThresholdService,
-                                     val keystoreConnector: KeystoreConnector,
+                                     val sessionCacheService: SessionCacheService,
                                      val authConnector: AuthConnector,
                                      incorpInfoService: IncorporationInformationService,
                                      val incorporationInformationConnector: IncorporationInformationConnector,

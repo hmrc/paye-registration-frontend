@@ -19,21 +19,26 @@ package services
 import com.github.tomakehurst.wiremock.client.WireMock.{aResponse, get, stubFor, urlMatching}
 import connectors.{BusinessRegistrationConnector, PAYERegistrationConnector}
 import enums.UserCapacity
-import itutil.{CachingStub, IntegrationSpecBase, WiremockHelper}
+import itutil.{IntegrationSpecBase, SessionStub, WiremockHelper}
 import models.view.CompletionCapacity
 import play.api.Application
 import play.api.inject.guice.GuiceApplicationBuilder
+import play.api.libs.crypto.DefaultCookieSigner
 import play.api.test.FakeRequest
-import uk.gov.hmrc.http.HeaderCarrier
 
 import java.util.UUID
 import scala.concurrent.ExecutionContext
 
-class CompletionCapacityServiceISpec extends IntegrationSpecBase with CachingStub {
+class CompletionCapacityServiceISpec extends IntegrationSpecBase with SessionStub {
+  override lazy val app: Application = new GuiceApplicationBuilder()
+    .configure(config)
+    .build()
+  lazy val defaultCookieSigner: DefaultCookieSigner = app.injector.instanceOf[DefaultCookieSigner]
+  lazy val payeRegistrationConnector = app.injector.instanceOf[PAYERegistrationConnector]
+  lazy val busRegConnector = app.injector.instanceOf[BusinessRegistrationConnector]
   val mockHost: String = WiremockHelper.wiremockHost
   val mockPort: Int = WiremockHelper.wiremockPort
   val mockUrl: String = s"http://$mockHost:$mockPort"
-
   val config: Map[String, String] = Map(
     "microservice.services.paye-registration.host" -> s"$mockHost",
     "microservice.services.paye-registration.port" -> s"$mockPort",
@@ -43,17 +48,8 @@ class CompletionCapacityServiceISpec extends IntegrationSpecBase with CachingStu
     "microservice.services.cachable.session-cache.port" -> s"$mockPort"
   )
 
-  override lazy val app: Application = new GuiceApplicationBuilder()
-    .configure(config)
-    .build()
-
-  lazy val payeRegistrationConnector = app.injector.instanceOf[PAYERegistrationConnector]
-  lazy val busRegConnector = app.injector.instanceOf[BusinessRegistrationConnector]
-
-  implicit val hc = HeaderCarrier()
-  override lazy implicit val ec = app.injector.instanceOf[ExecutionContext]
+  lazy implicit val ec = app.injector.instanceOf[ExecutionContext]
   implicit val request: FakeRequest[_] = FakeRequest()
-
   val regID = "1234"
   val sId = UUID.randomUUID().toString
 

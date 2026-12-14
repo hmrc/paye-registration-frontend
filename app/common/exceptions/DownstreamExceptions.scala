@@ -23,7 +23,7 @@ sealed trait CurrentProfileNotFoundExceptionType extends DownstreamExceptionsTyp
 sealed trait UnexpectedExceptionType extends DownstreamExceptionsType
 sealed trait PAYEMicroserviceExceptionType extends DownstreamExceptionsType
 sealed trait OfficerListNotFoundExceptionType extends DownstreamExceptionsType
-sealed trait S4LFetchExceptionType extends DownstreamExceptionsType
+sealed trait DataCacheFetchExceptionType extends DownstreamExceptionsType
 sealed trait PPOBAddressNotFoundExceptionType extends DownstreamExceptionsType
 sealed trait ConfirmationRefsNotFoundExceptionType extends DownstreamExceptionsType
 sealed trait IncorporationInformationResponseExceptionType extends DownstreamExceptionsType
@@ -39,7 +39,7 @@ trait DownstreamExceptions {
 
   class OfficerListNotFoundException extends Exception with OfficerListNotFoundExceptionType
 
-  class S4LFetchException(msg: String) extends Exception(msg) with S4LFetchExceptionType
+  class DataCacheFetchException(msg: String) extends Exception(msg) with DataCacheFetchExceptionType
 
   class PPOBAddressNotFoundException extends Exception with PPOBAddressNotFoundExceptionType
 

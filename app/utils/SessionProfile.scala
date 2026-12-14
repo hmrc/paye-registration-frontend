@@ -17,26 +17,26 @@
 package utils
 
 import common.exceptions.InternalExceptions
-import connectors.{IncorporationInformationConnector, KeystoreConnector}
+import connectors.IncorporationInformationConnector
 import enums.{CacheKeys, IncorporationStatus, RegistrationDeletion}
 import models.external.{CompanyRegistrationProfile, CurrentProfile}
 import play.api.mvc.Results.Redirect
 import play.api.mvc.{Call, Request, Result}
-import services.PAYERegistrationService
+import services.{PAYERegistrationService, SessionCacheService}
 import uk.gov.hmrc.http.HeaderCarrier
 
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.Try
 
 trait SessionProfile extends InternalExceptions with Logging {
-  val keystoreConnector: KeystoreConnector
+  val sessionCacheService: SessionCacheService
   val incorporationInformationConnector: IncorporationInformationConnector
   val payeRegistrationService: PAYERegistrationService
   implicit val ec: ExecutionContext
 
   def withCurrentProfile(f: => CurrentProfile => Future[Result], checkSubmissionStatus: Boolean = true)(implicit request: Request[_], hc: HeaderCarrier): Future[Result] = {
     def ifInflightUserChecksElseRedirectTo(urlCall: Call): Future[Result] = {
-      keystoreConnector.fetchAndGetFromKeystore(CacheKeys.CurrentProfile.toString) flatMap {
+      sessionCacheService.get[CurrentProfile](CacheKeys.CurrentProfile.toString) flatMap {
         _.fold(Future.successful(Redirect(urlCall))) { cp =>
           incorporationInformationConnector.setupSubscription(cp.companyTaxRegistration.transactionId, cp.registrationID) flatMap { res =>
             if (res.contains(IncorporationStatus.rejected)) {
@@ -60,7 +60,7 @@ trait SessionProfile extends InternalExceptions with Logging {
       }
     }
 
-    keystoreConnector.fetchAndGet[CurrentProfile](CacheKeys.CurrentProfile.toString) flatMap {
+    sessionCacheService.get[CurrentProfile](CacheKeys.CurrentProfile.toString) flatMap {
       case Some(currentProfile) => currentProfileChecks(currentProfile, checkSubmissionStatus)(f)
       case None => ifInflightUserChecksElseRedirectTo(controllers.userJourney.routes.PayeStartController.startPaye)
     }

@@ -16,7 +16,7 @@
 
 package frontend
 
-import itutil.{CachingStub, IntegrationSpecBase, LoginStub, WiremockHelper}
+import itutil.{IntegrationSpecBase, LoginStub, WiremockHelper}
 import org.scalatest.BeforeAndAfterEach
 import play.api.Application
 import play.api.http.HeaderNames
@@ -24,12 +24,8 @@ import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.libs.crypto.DefaultCookieSigner
 import play.api.libs.ws.WSResponse
 
-class SignOutISpec extends IntegrationSpecBase with LoginStub with CachingStub with BeforeAndAfterEach with WiremockHelper {
+class SignOutISpec extends IntegrationSpecBase with LoginStub with BeforeAndAfterEach with WiremockHelper {
 
-
-  val mockHost: String = WiremockHelper.wiremockHost
-  val mockPort: Int = WiremockHelper.wiremockPort
-  val mockUrl: String = s"http://$mockHost:$mockPort"
 
   lazy val config: Map[String, String] = Map(
     "play.filters.csrf.header.bypassHeaders.X-Requested-With" -> "*",
@@ -52,12 +48,13 @@ class SignOutISpec extends IntegrationSpecBase with LoginStub with CachingStub w
     "application.router" -> "testOnlyDoNotUseInAppConf.Routes",
     "mongodb.uri" -> s"$mongoUri"
   )
-
   override lazy val app: Application = new GuiceApplicationBuilder()
     .configure(config)
     .build()
-
   lazy val defaultCookieSigner: DefaultCookieSigner = app.injector.instanceOf[DefaultCookieSigner]
+  val mockHost: String = WiremockHelper.wiremockHost
+  val mockPort: Int = WiremockHelper.wiremockPort
+  val mockUrl: String = s"http://$mockHost:$mockPort"
 
   override def beforeEach() {
     resetWiremock()

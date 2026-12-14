@@ -18,11 +18,11 @@ package controllers.test
 
 import config.AppConfig
 import connectors.test.TestIncorpInfoConnector
-import connectors.{BusinessRegistrationConnector, IncorporationInformationConnector, KeystoreConnector}
+import connectors.{BusinessRegistrationConnector, IncorporationInformationConnector}
 import controllers.{AuthRedirectUrls, PayeBaseController}
 import forms.test.TestCoHoCompanyDetailsForm
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents, Request}
-import services.{CompanyDetailsService, IncorporationInformationService, PAYERegistrationService, S4LService}
+import services.{CompanyDetailsService, IncorporationInformationService, PAYERegistrationService, SessionCacheService}
 import uk.gov.hmrc.auth.core.AuthConnector
 import views.html.pages.test.coHoCompanyDetailsSetup
 
@@ -32,10 +32,9 @@ import scala.concurrent.{ExecutionContext, Future}
 @Singleton
 class TestCoHoController @Inject()(val testIncorpInfoConnector: TestIncorpInfoConnector,
                                    val coHoAPIService: IncorporationInformationService,
-                                   val keystoreConnector: KeystoreConnector,
+                                   val sessionCacheService: SessionCacheService,
                                    val businessRegConnector: BusinessRegistrationConnector,
                                    val authConnector: AuthConnector,
-                                   val s4LService: S4LService,
                                    val companyDetailsService: CompanyDetailsService,
                                    val incorpInfoService: IncorporationInformationService,
                                    val incorporationInformationConnector: IncorporationInformationConnector,

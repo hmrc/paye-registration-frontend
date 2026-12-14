@@ -24,31 +24,23 @@ import play.api.Application
 import play.api.http.HeaderNames
 import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.libs.crypto.DefaultCookieSigner
+import uk.gov.hmrc.mongo.cache.DataKey
 
 import java.util.UUID
 
 class PAYEContactControllerISpec extends IntegrationSpecBase
   with LoginStub
-  with CachingStub
+  with SessionStub
+  with DataCacheStub
   with BeforeAndAfterEach
   with WiremockHelper
   with RequestsFinder {
-
-  val mockHost = WiremockHelper.wiremockHost
-  val mockPort = WiremockHelper.wiremockPort
-  val mockUrl = s"http://$mockHost:$mockPort"
 
   lazy val config = Map(
     "play.filters.csrf.header.bypassHeaders.X-Requested-With" -> "*",
     "play.filters.csrf.header.bypassHeaders.Csrf-Token" -> "nocheck",
     "auditing.consumer.baseUri.host" -> s"$mockHost",
     "auditing.consumer.baseUri.port" -> s"$mockPort",
-    "microservice.services.cachable.session-cache.host" -> s"$mockHost",
-    "microservice.services.cachable.session-cache.port" -> s"$mockPort",
-    "microservice.services.cachable.session-cache.domain" -> "keystore",
-    "microservice.services.cachable.short-lived-cache.host" -> s"$mockHost",
-    "microservice.services.cachable.short-lived-cache.port" -> s"$mockPort",
-    "microservice.services.cachable.short-lived-cache.domain" -> "save4later",
     "microservice.services.auth.host" -> s"$mockHost",
     "microservice.services.auth.port" -> s"$mockPort",
     "microservice.services.paye-registration.host" -> s"$mockHost",
@@ -68,25 +60,23 @@ class PAYEContactControllerISpec extends IntegrationSpecBase
     "defaultSeqDirector" -> "W3siZGlyZWN0b3IiOnsiZm9yZW5hbWUiOiJmYXVsdHkiLCJzdXJuYW1lIjoiZGVmYXVsdCJ9fV0=",
     "mongodb.uri" -> s"$mongoUri"
   )
-
   override lazy val app: Application = new GuiceApplicationBuilder()
     .configure(config)
     .build()
-
   lazy val defaultCookieSigner: DefaultCookieSigner = app.injector.instanceOf[DefaultCookieSigner]
-
-  override def beforeEach() {
-    resetWiremock()
-  }
-
+  lazy val csrfToken: String = UUID.randomUUID().toString
+  lazy val sessionCookie: String = getSessionCookie(Map("csrfToken" -> csrfToken))
+  val mockHost = WiremockHelper.wiremockHost
+  val mockPort = WiremockHelper.wiremockPort
+  val mockUrl = s"http://$mockHost:$mockPort"
   val testRegId: String = "testRegId"
   val testBusinessName: String = "test name"
   val testBusinessAddress: Address = Address("testLine1", "testLine2", None, None, Some("Z11 11Z"), Some("testCountry"))
   val companyName = "Foo Ltd"
 
-
-  lazy val csrfToken: String = UUID.randomUUID().toString
-  lazy val sessionCookie: String = getSessionCookie(Map("csrfToken" -> csrfToken))
+  override def beforeEach() {
+    resetWiremock()
+  }
 
   "POST Correspondence Address" should {
     "save to microservice with full company details data" in {
@@ -95,11 +85,9 @@ class PAYEContactControllerISpec extends IntegrationSpecBase
 
       System.setProperty("feature.isWelsh", "true")
 
-      stubPayeRegDocumentStatus(testRegId)
-
       val csrfToken = UUID.randomUUID().toString
 
-      stubSessionCacheMetadata(SessionId, testRegId)
+      cacheCustomerProfile(testRegId)
 
       val roDoc = s"""{"line1":"1","line2":"2","postCode":"pc"}"""
       val payeDoc =
@@ -110,7 +98,7 @@ class PAYEContactControllerISpec extends IntegrationSpecBase
            |"businessContactDetails": {}
            |}""".stripMargin
 
-      stubS4LGet(testRegId, "CompanyDetails", payeDoc)
+      cacheSessionData(DataKey("CompanyDetails"), payeDoc)
 
       val updatedPayeDoc =
         s"""{
@@ -122,14 +110,11 @@ class PAYEContactControllerISpec extends IntegrationSpecBase
            |}""".stripMargin
       stubPatch(s"/paye-registration/$testRegId/company-details", 200, updatedPayeDoc)
 
-      stubDelete(s"/save4later/paye-registration-frontend/$testRegId", 200, "")
-
       val sessionCookie = getSessionCookie(Map("csrfToken" -> csrfToken))
 
       stubGet("controllers.userJourney.routes.PAYEContactController.savePAYECorrespondenceAddress(None)", 200, "")
 
-      stubPost(url = "/api/v2/init", 200, responseBody = "{}", ("Location", "/test")
-      )
+      stubPost(url = "/api/v2/init", 200, responseBody = "{}", ("Location", "/register-for-paye/start-pay-as-you-earn"))
 
       val fResponse = buildClient("/where-company-carries-out-business-activities").
         withHttpHeaders(HeaderNames.COOKIE -> sessionCookie, "Csrf-Token" -> "nocheck").
@@ -141,7 +126,7 @@ class PAYEContactControllerISpec extends IntegrationSpecBase
       val response = await(fResponse)
 
       response.status mustBe 303
-      response.header(HeaderNames.LOCATION) mustBe Some("/test")
+      response.header(HeaderNames.LOCATION) mustBe Some("/register-for-paye/start-pay-as-you-earn")
 
       val onRampConfig: AlfJourneyConfig = getPOSTRequestJsonBody("/api/v2/init").as[AlfJourneyConfig]
 

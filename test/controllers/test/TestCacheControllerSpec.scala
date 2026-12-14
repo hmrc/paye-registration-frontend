@@ -32,9 +32,9 @@ class TestCacheControllerSpec extends PayeComponentSpec with PayeFakedApp {
   class Setup extends CodeMocks {
     val controller: TestCacheController = new TestCacheController(
       businessRegConnector = mockBusinessRegistrationConnector,
-      s4LService = mockS4LService,
+      dataCacheService = mockDataCacheService,
       authConnector = mockAuthConnector,
-      keystoreConnector = mockKeystoreConnector,
+      sessionCacheService = mockSessionCacheService,
       companyDetailsService = mockCompanyDetailsService,
       incorpInfoService = mockIncorpInfoService,
       incorporationInformationConnector = mockIncorpInfoConnector,
@@ -47,14 +47,14 @@ class TestCacheControllerSpec extends PayeComponentSpec with PayeFakedApp {
 
   "tearDownS4L" should {
     "return an OK" when {
-      "Save4Later has been cleared" in new Setup {
+      "session cache has been cleared" in new Setup {
 
         when(mockAuthConnector.authorise[Unit](ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
           .thenReturn(Future.successful(()))
 
         mockBusinessRegFetch(Future(BusinessProfile(registrationID = "1", language = "EN")))
 
-        when(mockS4LService.clear(ArgumentMatchers.any())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any()))
+        when(mockDataCacheService.clearCache(ArgumentMatchers.any())(ArgumentMatchers.any[HeaderCarrier]()))
           .thenReturn(Future.successful(testHttpResponse))
 
         val result: Future[Result] = controller.tearDownS4L()(FakeRequest())

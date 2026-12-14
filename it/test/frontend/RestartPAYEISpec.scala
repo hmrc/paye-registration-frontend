@@ -17,7 +17,7 @@
 package frontend
 
 import com.github.tomakehurst.wiremock.client.WireMock._
-import itutil.{CachingStub, IntegrationSpecBase, LoginStub, WiremockHelper}
+import itutil._
 import models.external.CurrentProfile
 import org.scalatest.BeforeAndAfterEach
 import play.api.Application
@@ -25,16 +25,13 @@ import play.api.http.HeaderNames
 import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.libs.crypto.DefaultCookieSigner
 import play.mvc.Http.Status
+import uk.gov.hmrc.mongo.cache.DataKey
 
 class RestartPAYEISpec extends IntegrationSpecBase
   with LoginStub
-  with CachingStub
+  with SessionStub
   with BeforeAndAfterEach
   with WiremockHelper {
-
-  val mockHost: String = WiremockHelper.wiremockHost
-  val mockPort: Int = WiremockHelper.wiremockPort
-  val mockUrl: String = s"http://$mockHost:$mockPort"
 
   lazy val config: Map[String, String] = Map(
     "play.filters.csrf.header.bypassHeaders.X-Requested-With" -> "*",
@@ -55,22 +52,22 @@ class RestartPAYEISpec extends IntegrationSpecBase
     "application.router" -> "testOnlyDoNotUseInAppConf.Routes",
     "mongodb.uri" -> s"$mongoUri"
   )
-
   override lazy val app: Application = new GuiceApplicationBuilder()
     .configure(config)
     .build()
-
   lazy val defaultCookieSigner: DefaultCookieSigner = app.injector.instanceOf[DefaultCookieSigner]
+  val mockHost: String = WiremockHelper.wiremockHost
+  val mockPort: Int = WiremockHelper.wiremockPort
+  val mockUrl: String = s"http://$mockHost:$mockPort"
+  val regId = "6"
+  val txID = "tx1234567"
+  val companyName = "Test Company"
 
   override def beforeEach() {
     resetWiremock()
   }
 
   def enableCompanyRegistrationFeature() = buildClient("/test-only/feature-flag/companyRegistration/true").get()
-
-  val regId = "6"
-  val txID = "tx1234567"
-  val companyName = "Test Company"
 
   "Restarting a paye registration" should {
     "clear down keystore and redirect to the start of the journey if PAYE registration deletion is successful" when {
@@ -115,7 +112,7 @@ class RestartPAYEISpec extends IntegrationSpecBase
 
         response.status mustBe 303
         response.header("Location") mustBe Some("/register-for-paye/start-pay-as-you-earn")
-        verifySessionCacheData[CurrentProfile](SessionId, key = "CurrentProfile", None)
+        verifySessionCacheData[CurrentProfile](DataKey("CurrentProfile"),None)
         verify(getRequestedFor(urlEqualTo(s"/business-registration/business-tax-registration")))
         verify(getRequestedFor(urlEqualTo(s"/company-registration/corporation-tax-registration/$regId/corporation-tax-registration")))
       }
@@ -124,7 +121,7 @@ class RestartPAYEISpec extends IntegrationSpecBase
 
         setupSimpleAuthMocks()
         stubSuccessfulLogin()
-        stubSessionCacheMetadata(SessionId, regId)
+        cacheCustomerProfile(regId)
 
         stubFor(delete(urlMatching(s"/paye-registration/$regId/delete"))
           .willReturn(
@@ -141,7 +138,7 @@ class RestartPAYEISpec extends IntegrationSpecBase
 
         response.status mustBe 303
         response.header("Location") mustBe Some("/register-for-paye/start-pay-as-you-earn")
-        verifySessionCacheData[CurrentProfile](SessionId, "CurrentProfile", None)
+        verifySessionCacheData[CurrentProfile](DataKey("CurrentProfile"),None)
       }
     }
 
@@ -150,7 +147,7 @@ class RestartPAYEISpec extends IntegrationSpecBase
 
         setupSimpleAuthMocks()
         stubSuccessfulLogin()
-        stubSessionCacheMetadata(SessionId, regId)
+        cacheCustomerProfile(regId)
 
         stubFor(delete(urlMatching(s"/paye-registration/$regId/delete"))
           .willReturn(
@@ -175,7 +172,7 @@ class RestartPAYEISpec extends IntegrationSpecBase
 
         setupSimpleAuthMocks()
         stubSuccessfulLogin()
-        stubSessionCacheMetadata(SessionId, regId)
+        cacheCustomerProfile(regId)
 
         stubFor(delete(urlMatching(s"/paye-registration/$regId/delete"))
           .willReturn(

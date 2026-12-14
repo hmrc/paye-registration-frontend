@@ -24,19 +24,16 @@ import play.api.Application
 import play.api.http.HeaderNames
 import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.libs.crypto.DefaultCookieSigner
+import uk.gov.hmrc.mongo.cache.DataKey
 
 import java.util.UUID
 
 class CompanyDetailsControllerISpec extends IntegrationSpecBase
   with LoginStub
-  with CachingStub
+  with SessionStub
   with BeforeAndAfterEach
   with WiremockHelper
   with RequestsFinder {
-
-  val mockHost = WiremockHelper.wiremockHost
-  val mockPort = WiremockHelper.wiremockPort
-  val mockUrl = s"http://$mockHost:$mockPort"
 
   lazy val config = Map(
     "play.filters.csrf.header.bypassHeaders.X-Requested-With" -> "*",
@@ -68,25 +65,23 @@ class CompanyDetailsControllerISpec extends IntegrationSpecBase
     "defaultSeqDirector" -> "W3siZGlyZWN0b3IiOnsiZm9yZW5hbWUiOiJmYXVsdHkiLCJzdXJuYW1lIjoiZGVmYXVsdCJ9fV0=",
     "mongodb.uri" -> s"$mongoUri"
   )
-
   override lazy val app: Application = new GuiceApplicationBuilder()
     .configure(config)
     .build()
-
   lazy val defaultCookieSigner: DefaultCookieSigner = app.injector.instanceOf[DefaultCookieSigner]
-
-  override def beforeEach() {
-    resetWiremock()
-  }
-
+  lazy val csrfToken: String = UUID.randomUUID().toString
+  lazy val sessionCookie: String = getSessionCookie(Map("csrfToken" -> csrfToken))
+  val mockHost = WiremockHelper.wiremockHost
+  val mockPort = WiremockHelper.wiremockPort
+  val mockUrl = s"http://$mockHost:$mockPort"
   val testRegId: String = "testRegId"
   val testBusinessName: String = "test name"
   val testBusinessAddress: Address = Address("testLine1", "testLine2", None, None, Some("Z11 11Z"), Some("testCountry"))
   val companyName = "Foo Ltd"
 
-
-  lazy val csrfToken: String = UUID.randomUUID().toString
-  lazy val sessionCookie: String = getSessionCookie(Map("csrfToken" -> csrfToken))
+  override def beforeEach() {
+    resetWiremock()
+  }
 
   "POST PPOB Address" should {
     "save to microservice with full company details data" in {
@@ -94,11 +89,9 @@ class CompanyDetailsControllerISpec extends IntegrationSpecBase
       stubSuccessfulLogin()
       System.setProperty("feature.isWelsh", "true")
 
-      stubPayeRegDocumentStatus(testRegId)
-
       val csrfToken = UUID.randomUUID().toString
 
-      stubSessionCacheMetadata(SessionId, testRegId)
+      cacheCustomerProfile(testRegId)
 
       val roDoc = s"""{"line1":"1","line2":"2","postCode":"pc"}"""
       val payeDoc =
@@ -109,7 +102,7 @@ class CompanyDetailsControllerISpec extends IntegrationSpecBase
            |"businessContactDetails": {}
            |}""".stripMargin
 
-      stubS4LGet(testRegId, "CompanyDetails", payeDoc)
+      cacheSessionData[String](DataKey("CompanyDetails"), payeDoc)
 
       val updatedPayeDoc =
         s"""{

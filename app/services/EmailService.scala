@@ -21,7 +21,7 @@ import models.{EmailDifficulties, EmailNotFound, EmailResponse}
 import models.external.{CurrentProfile, EmailRequest}
 import play.api.mvc.Request
 import uk.gov.hmrc.http.HeaderCarrier
-import uk.gov.hmrc.http.cache.client.CacheMap
+import uk.gov.hmrc.mongo.cache.CacheItem
 import utils.{Logging, SystemDate, TaxYearConfig}
 
 import java.time.LocalDate
@@ -34,7 +34,7 @@ class EmailService @Inject()(companyRegistrationConnector: CompanyRegistrationCo
                              emailConnector: EmailConnector,
                              payeRegistrationConnector: PAYERegistrationConnector,
                              incorporationInformationConnector: IncorporationInformationConnector,
-                             s4LConnector: S4LConnector,
+                             dataCacheService: DataCacheService,
                              taxYearConfig: TaxYearConfig
                             )(implicit val ec: ExecutionContext) extends Logging {
 
@@ -68,10 +68,10 @@ class EmailService @Inject()(companyRegistrationConnector: CompanyRegistrationCo
     )
   }
 
-  def primeEmailData(regId: String)(implicit hc: HeaderCarrier, request: Request[_]): Future[CacheMap] = {
+  def primeEmailData(regId: String)(implicit hc: HeaderCarrier, request: Request[_]): Future[CacheItem] = {
     for {
       Some(employment) <- payeRegistrationConnector.getEmployment(regId)
-      stashed <- s4LConnector.saveForm[LocalDate](regId, FIRST_PAYMENT_DATE, employment.firstPaymentDate)
+      stashed <- dataCacheService.saveForm[LocalDate](regId, FIRST_PAYMENT_DATE, employment.firstPaymentDate)
     } yield stashed
   }
 
@@ -80,7 +80,7 @@ class EmailService @Inject()(companyRegistrationConnector: CompanyRegistrationCo
     companyRegistrationConnector.getVerifiedEmail(profile.registrationID).flatMap {
       case Some(verifiedEmail) =>
         for {
-          Some(firstPaymentDate) <- s4LConnector.fetchAndGet[LocalDate](profile.registrationID, FIRST_PAYMENT_DATE)
+          Some(firstPaymentDate) <- dataCacheService.fetchForm[LocalDate](profile.registrationID, FIRST_PAYMENT_DATE)
           iiResponse <- incorporationInformationConnector.getCoHoCompanyDetails(profile.registrationID, profile.companyTaxRegistration.transactionId).map
                           { case IncorpInfoSuccessResponse(resp) => resp }
           emailRequest = buildEmailRequest(verifiedEmail, iiResponse.companyName, ackRef, firstPaymentDate, nameFromAuth)

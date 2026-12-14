@@ -28,9 +28,7 @@ import play.api.http.Status
 import play.api.i18n.Messages
 import play.api.mvc._
 import play.api.test.FakeRequest
-import uk.gov.hmrc.auth.core.retrieve.{Credentials, ~}
 import uk.gov.hmrc.http.HeaderCarrier
-import uk.gov.hmrc.http.cache.client.CacheMap
 import uk.gov.hmrc.play.audit.http.connector.AuditResult
 import views.BaseSelectors
 import views.html.pages.companyDetails.{businessContactDetails, confirmROAddress, ppobAddress, tradingName}
@@ -41,19 +39,18 @@ import scala.concurrent.{ExecutionContext, Future}
 
 class CompanyDetailsControllerSpec extends PayeComponentSpec with PayeFakedApp {
 
-  object Selectors extends BaseSelectors
-
   lazy val mockMcc: MessagesControllerComponents = app.injector.instanceOf[MessagesControllerComponents]
   lazy val mockTradingNamePage: tradingName = app.injector.instanceOf[tradingName]
   lazy val mockRestartPage: restart = app.injector.instanceOf[restart]
   lazy val mockBusinessContactDetailsPage: businessContactDetails = app.injector.instanceOf[businessContactDetails]
   lazy val mockConfirmROAddress: confirmROAddress = app.injector.instanceOf[confirmROAddress]
   lazy val mockPPOBAddressPage: ppobAddress = app.injector.instanceOf[ppobAddress]
+  val companyNameKey: String = "CompanyName"
+  val tstTradingNameModel = TradingNameView(differentName = true, tradingName = Some("test trading name"))
 
   class Setup {
     val controller = new CompanyDetailsController(
-      mockS4LService,
-      mockKeystoreConnector,
+      mockSessionCacheService,
       mockCompanyDetailsService,
       mockIncorpInfoService,
       mockAuthConnector,
@@ -73,9 +70,7 @@ class CompanyDetailsControllerSpec extends PayeComponentSpec with PayeFakedApp {
     )
   }
 
-  val companyNameKey: String = "CompanyName"
-
-  val tstTradingNameModel = TradingNameView(differentName = true, tradingName = Some("test trading name"))
+  object Selectors extends BaseSelectors
 
   "calling the tradingName action" should {
 
@@ -308,8 +303,9 @@ class CompanyDetailsControllerSpec extends PayeComponentSpec with PayeFakedApp {
         when(mockPrepopulationService.getBusinessContactDetails(ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any()))
           .thenReturn(Future.successful(Fixtures.validCompanyDetailsViewModel.businessContactDetails))
 
-        when(mockS4LService.saveForm[CompanyDetailsView](ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any()))
-          .thenReturn(Future.successful(CacheMap("key", Map.empty)))
+        when(mockDataCacheService.saveForm[CompanyDetailsView](ArgumentMatchers.any(), ArgumentMatchers.any(),
+          ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+          .thenReturn(Future.successful(Fixtures.blankCacheItem))
 
         AuthHelpers.showAuthorisedWithCP(controller.businessContactDetails, Fixtures.validCurrentProfile, fakeRequest()) {
           result =>
