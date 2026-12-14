@@ -30,6 +30,8 @@ import uk.gov.hmrc.play.bootstrap.config.ServicesConfig
 import utils.PAYEFeatureSwitch
 
 import java.time.LocalDate
+import scala.concurrent.duration.{Duration, DurationInt, DurationLong}
+import scala.concurrent.{duration => DurationInt}
 
 @Singleton
 class AppConfig @Inject()(configuration: Configuration,
@@ -121,4 +123,9 @@ class AppConfig @Inject()(configuration: Configuration,
 
   lazy val otrsUrl: String = "https://www.tax.service.gov.uk/business-registration/select-taxes"
 
+
+  lazy val mongoDbDataCacheExpireAfterMinutes: Duration = servicesConfig.getInt("mongodb.dataCache.timeToLiveInMinutes").minutes
+  lazy val appNameAsDataCacheDbCollection: String = servicesConfig.getString("appName") + "-data-cache"
+  lazy val mongoDbSessionCacheExpireAfterMinutes: Duration = servicesConfig.getInt("mongodb.sessionCache.timeToLiveInMinutes").minutes
+  lazy val appNameAsSessionCacheDbCollection: String = servicesConfig.getString("appName") + "-session-cache"
 }

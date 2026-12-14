@@ -35,7 +35,7 @@ class PAYERegistrationServiceSpec extends PayeComponentSpec {
       payeRegistrationConnector = mockPAYERegConnector,
       keyStoreConnector = mockKeystoreConnector,
       currentProfileService = mockCurrentProfileService,
-      s4LService = mockS4LService
+      dataCacheService = mockDataCacheService
     ) {
       override implicit val ec: ExecutionContext = scala.concurrent.ExecutionContext.Implicits.global
     }
@@ -101,7 +101,7 @@ class PAYERegistrationServiceSpec extends PayeComponentSpec {
         when(mockPAYERegConnector.getRegistrationId(ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
           .thenReturn(Future("testRegId"))
 
-        when(mockS4LService.clear(ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+        when(mockDataCacheService.clearCache(ArgumentMatchers.any())(ArgumentMatchers.any()))
           .thenReturn(Future(HttpResponse(200, "")))
 
         when(mockPAYERegConnector.deleteRegistrationForRejectedIncorp(ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
@@ -115,7 +115,7 @@ class PAYERegistrationServiceSpec extends PayeComponentSpec {
         when(mockCurrentProfileService.updateCurrentProfileWithIncorpStatus(ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
           .thenReturn(Future(Some("testRegId")))
 
-        when(mockS4LService.clear(ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+        when(mockDataCacheService.clearCache(ArgumentMatchers.any())(ArgumentMatchers.any()))
           .thenReturn(Future(HttpResponse(200, "")))
 
         when(mockPAYERegConnector.deleteRegistrationForRejectedIncorp(ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))

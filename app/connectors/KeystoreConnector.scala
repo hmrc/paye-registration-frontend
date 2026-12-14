@@ -17,7 +17,7 @@
 package connectors
 
 import com.codahale.metrics.{Counter, Timer}
-import config.PAYESessionCache
+import enums.CacheKeys
 import models.api.SessionMap
 import models.external.CurrentProfile
 import play.api.libs.json.{Format, Json}
@@ -31,7 +31,7 @@ import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 import scala.reflect.runtime.universe._
 
-class KeystoreConnector @Inject()(val sessionCache: PAYESessionCache,
+class KeystoreConnector @Inject()(val dataCacheConnector: DataCacheConnector,
                                   val metricsService: MetricsService,
                                   val sessionRepository: SessionRepository)(implicit val ec: ExecutionContext) extends Logging {
   val successCounter: Counter = metricsService.keystoreSuccessResponseCounter
@@ -66,7 +66,7 @@ class KeystoreConnector @Inject()(val sessionCache: PAYESessionCache,
   def fetchAndGetFromKeystore(key: String)
                              (implicit hc: HeaderCarrier, format: Format[CurrentProfile], request: Request[_]): Future[Option[CurrentProfile]] = {
     metricsService.processOptionalDataWithMetrics(successCounter, emptyResponseCounter, timer) {
-      sessionCache.fetchAndGetEntry(key) flatMap { data =>
+      dataCacheConnector.fetchAndGet(CacheKeys.CurrentProfile.toString, key) flatMap { data =>
         data.fold(Future.successful(data)) { cp =>
           cache(key, cp.registrationID, cp.companyTaxRegistration.transactionId, cp).map(_ => data)
         }

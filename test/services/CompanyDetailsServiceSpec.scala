@@ -44,7 +44,7 @@ class CompanyDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
     val service: CompanyDetailsService = new CompanyDetailsService(
       payeRegConnector = mockPAYERegConnector,
       incorpInfoService = mockIncorpInfoService,
-      s4LService = mockS4LService,
+      dataCacheService = mockDataCacheService,
       compRegConnector = mockCompRegConnector,
       prepopService = mockPrepopulationService,
       auditService = mockAuditService
@@ -58,7 +58,7 @@ class CompanyDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
     val service: CompanyDetailsService = new CompanyDetailsService(
       payeRegConnector = mockPAYERegConnector,
       incorpInfoService = mockIncorpInfoService,
-      s4LService = mockS4LService,
+      dataCacheService = mockDataCacheService,
       compRegConnector = mockCompRegConnector,
       prepopService = mockPrepopulationService,
       auditService = mockAuditService
@@ -80,7 +80,7 @@ class CompanyDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
     val service: CompanyDetailsService = new CompanyDetailsService(
       payeRegConnector = mockPAYERegConnector,
       incorpInfoService = mockIncorpInfoService,
-      s4LService = mockS4LService,
+      dataCacheService = mockDataCacheService,
       compRegConnector = mockCompRegConnector,
       prepopService = mockPrepopulationService,
       auditService = mockAuditService
@@ -103,7 +103,7 @@ class CompanyDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
     val service: CompanyDetailsService = new CompanyDetailsService(
       payeRegConnector = mockPAYERegConnector,
       incorpInfoService = mockIncorpInfoService,
-      s4LService = mockS4LService,
+      dataCacheService = mockDataCacheService,
       compRegConnector = mockCompRegConnector,
       prepopService = mockPrepopService,
       auditService = mockAuditService
@@ -249,21 +249,24 @@ class CompanyDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
 
   "Calling getCompanyDetails" should {
     "return the correct View response when Company Details are returned from S4L" in new APIConverterMockedSetup {
-      when(mockS4LService.fetchAndGet(ArgumentMatchers.contains(CacheKeys.CompanyDetails.toString), ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[CompanyDetailsView]]()))
+      when(mockDataCacheService.fetchForm(ArgumentMatchers.contains(CacheKeys.CompanyDetails.toString),
+        ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[CompanyDetailsView]]()))
         .thenReturn(Future.successful(Some(Fixtures.validCompanyDetailsViewModel)))
 
       await(service.getCompanyDetails("12345", "txId")) mustBe Fixtures.validCompanyDetailsViewModel
     }
 
     "return the correct View response when Company Details are returned from the connector" in new APIConverterMockedSetup {
-      when(mockS4LService.fetchAndGet(ArgumentMatchers.contains(CacheKeys.CompanyDetails.toString), ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[CompanyDetailsView]]()))
+      when(mockDataCacheService.fetchForm(ArgumentMatchers.contains(CacheKeys.CompanyDetails.toString),
+        ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[CompanyDetailsView]]()))
         .thenReturn(Future.successful(None))
 
       when(mockPAYERegConnector.getCompanyDetails(ArgumentMatchers.contains("54321"))(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(Some(Fixtures.validCompanyDetailsAPI)))
 
-      when(mockS4LService.saveForm(ArgumentMatchers.contains(CacheKeys.CompanyDetails.toString), ArgumentMatchers.any, ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[CompanyDetailsView]](), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(CacheMap("", Map("" -> Json.toJson("")))))
+      when(mockDataCacheService.saveForm[CompanyDetailsView](ArgumentMatchers.contains(CacheKeys.CompanyDetails.toString), ArgumentMatchers.any,
+        ArgumentMatchers.any())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[CompanyDetailsView]]()))
+        .thenReturn(Future.successful(Fixtures.blankCacheItem))
 
       await(service.getCompanyDetails("54321", "txId")) mustBe Fixtures.validCompanyDetailsViewModel
     }
@@ -281,7 +284,7 @@ class CompanyDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
         phoneNumber = None
       )
 
-      when(mockS4LService.fetchAndGet(ArgumentMatchers.contains(CacheKeys.CompanyDetails.toString), ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[CompanyDetailsView]]()))
+      when(mockDataCacheService.fetchForm(ArgumentMatchers.contains(CacheKeys.CompanyDetails.toString), ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[CompanyDetailsView]]()))
         .thenReturn(Future.successful(None))
 
       when(mockPAYERegConnector.getCompanyDetails(ArgumentMatchers.contains("54321"))(ArgumentMatchers.any(), ArgumentMatchers.any()))
@@ -293,8 +296,9 @@ class CompanyDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
       when(mockPrepopulationService.getBusinessContactDetails(ArgumentMatchers.anyString())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(Some(tstDigitalContactDetails)))
 
-      when(mockS4LService.saveForm(ArgumentMatchers.contains(CacheKeys.CompanyDetails.toString), ArgumentMatchers.any, ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[CompanyDetailsView]](), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(CacheMap("", Map("" -> Json.toJson("")))))
+      when(mockDataCacheService.saveForm[CompanyDetailsView](ArgumentMatchers.contains(CacheKeys.CompanyDetails.toString), ArgumentMatchers.any,
+        ArgumentMatchers.any())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[CompanyDetailsView]]()))
+        .thenReturn(Future.successful(Fixtures.blankCacheItem))
 
       when(mockCompRegConnector.getCompanyRegistrationDetails(ArgumentMatchers.contains("54321"))(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any()))
         .thenReturn(Future.successful(companyProfile("txId")))
@@ -303,7 +307,7 @@ class CompanyDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
     }
 
     "throw an UpstreamErrorResponse when a 403 response is returned from the connector" in new Setup {
-      when(mockS4LService.fetchAndGet(ArgumentMatchers.contains(CacheKeys.CompanyDetails.toString), ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[CompanyDetailsView]]()))
+      when(mockDataCacheService.fetchForm(ArgumentMatchers.contains(CacheKeys.CompanyDetails.toString), ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[CompanyDetailsView]]()))
         .thenReturn(Future.successful(None))
 
       when(mockPAYERegConnector.getCompanyDetails(ArgumentMatchers.contains("54321"))(ArgumentMatchers.any(), ArgumentMatchers.any()))
@@ -328,11 +332,12 @@ class CompanyDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
       when(mockIncorpInfoService.getCompanyDetails(ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(Fixtures.validCoHoCompanyDetailsResponse))
 
-      when(mockS4LService.fetchAndGet[CompanyDetailsView](ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+      when(mockDataCacheService.fetchForm[CompanyDetailsView](ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(Some(defaultCompanyDetails)))
 
-      when(mockS4LService.saveForm[CompanyDetailsView](ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(CacheMap("key", Map.empty)))
+      when(mockDataCacheService.saveForm[CompanyDetailsView](ArgumentMatchers.any(), ArgumentMatchers.any(),
+        ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+        .thenReturn(Future.successful(Fixtures.blankCacheItem))
 
       val result: CompanyDetailsView = await(service.withLatestCompanyDetails("testRegId", "testTxId"))
       result mustBe expectedCompanyDetails
@@ -344,11 +349,12 @@ class CompanyDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
       when(mockIncorpInfoService.getCompanyDetails(ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.failed(new Exception))
 
-      when(mockS4LService.fetchAndGet[CompanyDetailsView](ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+      when(mockDataCacheService.fetchForm[CompanyDetailsView](ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(Some(defaultCompanyDetails)))
 
-      when(mockS4LService.saveForm[CompanyDetailsView](ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(CacheMap("key", Map.empty)))
+      when(mockDataCacheService.saveForm[CompanyDetailsView](ArgumentMatchers.any(), ArgumentMatchers.any(),
+        ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+        .thenReturn(Future.successful(Fixtures.blankCacheItem))
 
       val result: CompanyDetailsView = await(service.withLatestCompanyDetails("testRegId", "testTxId"))
       result mustBe defaultCompanyDetails
@@ -381,7 +387,7 @@ class CompanyDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
       when(mockPAYERegConnector.upsertCompanyDetails(ArgumentMatchers.contains("54321"), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(Fixtures.validCompanyDetailsAPI))
 
-      when(mockS4LService.clear(ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any()))
+      when(mockDataCacheService.clearCache(ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier]()))
         .thenReturn(Future.successful(returnHttpResponse))
 
       await(service.saveCompanyDetails(Fixtures.validCompanyDetailsViewModel, "54321")) mustBe DownstreamOutcome.Success
@@ -396,8 +402,9 @@ class CompanyDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
         Some(DigitalContactDetails(Some("test@paye.co.uk"), None, None))
       )
 
-      when(mockS4LService.saveForm(ArgumentMatchers.contains(CacheKeys.CompanyDetails.toString), ArgumentMatchers.any, ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[CompanyDetailsView]](), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(CacheMap("", Map("" -> Json.toJson("")))))
+      when(mockDataCacheService.saveForm[CompanyDetailsView](ArgumentMatchers.contains(CacheKeys.CompanyDetails.toString), ArgumentMatchers.any,
+        ArgumentMatchers.any())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[CompanyDetailsView]]()))
+        .thenReturn(Future.successful(Fixtures.blankCacheItem))
 
       await(service.saveCompanyDetails(incompleteCompanyDetailsViewModel, "54321")) mustBe DownstreamOutcome.Success
     }

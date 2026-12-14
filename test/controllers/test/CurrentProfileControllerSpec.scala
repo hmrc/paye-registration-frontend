@@ -36,7 +36,6 @@ class CurrentProfileControllerSpec extends PayeComponentSpec with PayeFakedApp {
       keystoreConnector = mockKeystoreConnector,
       businessRegConnector = mockBusinessRegistrationConnector,
       authConnector = mockAuthConnector,
-      s4LService = mockS4LService,
       companyDetailsService = mockCompanyDetailsService,
       incorpInfoService = mockIncorpInfoService,
       testBusinessRegConnector = mockTestBusRegConnector,

@@ -48,7 +48,7 @@ class TestSetupControllerSpec extends PayeComponentSpec with PayeFakedApp {
       incorporationInformationConnector = mockIncorpInfoConnector,
       mcc = mockMcc,
       businessRegConnector = mockBusinessRegistrationConnector,
-      s4LService = mockS4LService
+      dataCacheService = mockDataCacheService
     ) {
 
 //      override def businessProfileSetup(implicit request: Request[AnyContent]): Future[BusinessProfile] = Future.successful(BusinessProfile("regId", "en"))
@@ -59,7 +59,7 @@ class TestSetupControllerSpec extends PayeComponentSpec with PayeFakedApp {
 
       override def doIndividualRegTeardown(regId: String)(implicit request: Request[AnyContent]): Future[DownstreamOutcome.Value] = Future.successful(DownstreamOutcome.Success)
 
-      override def doTearDownS4L(regId: String)(implicit request: Request[AnyContent]): Future[String] = Future.successful("test")
+      override def doTearDownDataCache(regId: String)(implicit request: Request[AnyContent]): Future[String] = Future.successful("test")
     }
   }
 

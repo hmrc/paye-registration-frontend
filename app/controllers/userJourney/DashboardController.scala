@@ -20,7 +20,7 @@ import config.AppConfig
 import connectors.{IncorporationInformationConnector, KeystoreConnector}
 import controllers.{AuthRedirectUrls, PayeBaseController}
 import play.api.mvc.MessagesControllerComponents
-import services.{CompanyDetailsService, IncorporationInformationService, PAYERegistrationService, S4LService}
+import services.{CompanyDetailsService, IncorporationInformationService, PAYERegistrationService}
 import uk.gov.hmrc.auth.core.AuthConnector
 
 import javax.inject.Inject
@@ -28,7 +28,6 @@ import scala.concurrent.{ExecutionContext, Future}
 
 class DashboardController @Inject()(val keystoreConnector: KeystoreConnector,
                                         val authConnector: AuthConnector,
-                                        val s4LService: S4LService,
                                         val companyDetailsService: CompanyDetailsService,
                                         val incorpInfoService: IncorporationInformationService,
                                         val incorporationInformationConnector: IncorporationInformationConnector,

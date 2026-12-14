@@ -39,7 +39,7 @@ class DirectorDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
     val service: DirectorDetailsService = new DirectorDetailsService(
       payeRegConnector = mockPAYERegConnector,
       incorpInfoService = mockIncorpInfoService,
-      s4LService = mockS4LService
+      dataCacheService = mockDataCacheService
     ) {
       override implicit val appConfig: AppConfig = injAppConfig
       override implicit val ec: ExecutionContext = scala.concurrent.ExecutionContext.Implicits.global
@@ -50,7 +50,7 @@ class DirectorDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
     val service: DirectorDetailsService = new DirectorDetailsService(
       payeRegConnector = mockPAYERegConnector,
       incorpInfoService = mockIncorpInfoService,
-      s4LService = mockS4LService
+      dataCacheService = mockDataCacheService
     ) {
       override implicit val appConfig: AppConfig = injAppConfig
       override implicit val ec: ExecutionContext = scala.concurrent.ExecutionContext.Implicits.global
@@ -70,7 +70,7 @@ class DirectorDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
     val service: DirectorDetailsService = new DirectorDetailsService(
       payeRegConnector = mockPAYERegConnector,
       incorpInfoService = mockIncorpInfoService,
-      s4LService = mockS4LService
+      dataCacheService = mockDataCacheService
     ) {
       override implicit val appConfig: AppConfig = injAppConfig
       override implicit val ec: ExecutionContext = scala.concurrent.ExecutionContext.Implicits.global
@@ -90,7 +90,7 @@ class DirectorDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
     val service: DirectorDetailsService = new DirectorDetailsService(
       payeRegConnector = mockPAYERegConnector,
       incorpInfoService = mockIncorpInfoService,
-      s4LService = mockS4LService
+      dataCacheService = mockDataCacheService
     ) {
       override implicit val appConfig: AppConfig = injAppConfig
       override implicit val ec: ExecutionContext = scala.concurrent.ExecutionContext.Implicits.global
@@ -362,7 +362,8 @@ class DirectorDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
         )
       )
 
-      when(mockS4LService.fetchAndGet(ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString), ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]]()))
+      when(mockDataCacheService.fetchForm(ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString),
+        ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]]()))
         .thenReturn(Future.successful(Some(Fixtures.validDirectorDetailsViewModel)))
 
       service.ninosToDirectorsMap(Fixtures.validDirectorDetailsViewModel, validNinos) mustBe expectedDirectorDetailsViewModel
@@ -384,11 +385,13 @@ class DirectorDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
       when(mockIncorpInfoService.getDirectorDetails(ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(directorDetails))
 
-      when(mockS4LService.fetchAndGet(ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString), ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]]()))
+      when(mockDataCacheService.fetchForm(ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString),
+        ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]]()))
         .thenReturn(Future.successful(Some(directorDetails)))
 
-      when(mockS4LService.saveForm(ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString), ArgumentMatchers.any, ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]](), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(CacheMap("", Map("" -> Json.toJson("")))))
+      when(mockDataCacheService.saveForm[Directors](ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString),
+        ArgumentMatchers.any, ArgumentMatchers.any())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]]()))
+        .thenReturn(Future.successful(Fixtures.blankCacheItem))
 
       await(service.getDirectorDetails("12345", "txId")) mustBe directorDetails
     }
@@ -410,14 +413,16 @@ class DirectorDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
       when(mockIncorpInfoService.getDirectorDetails(ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(cohoDirectors))
 
-      when(mockS4LService.fetchAndGet(ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString), ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]]()))
+      when(mockDataCacheService.fetchForm(ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString),
+        ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]]()))
         .thenReturn(Future.successful(None))
 
       when(mockPAYERegConnector.getDirectors(ArgumentMatchers.contains("12345"))(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(payeregDirectors))
 
-      when(mockS4LService.saveForm(ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString), ArgumentMatchers.any, ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]](), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(CacheMap("", Map("" -> Json.toJson("")))))
+      when(mockDataCacheService.saveForm[Directors](ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString), ArgumentMatchers.any,
+        ArgumentMatchers.any())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]]()))
+        .thenReturn(Future.successful(Fixtures.blankCacheItem))
 
       await(service.getDirectorDetails("12345", "txId")) mustBe cohoDirectors
 
@@ -441,11 +446,13 @@ class DirectorDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
       when(mockIncorpInfoService.getDirectorDetails(ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(cohoDirectors))
 
-      when(mockS4LService.fetchAndGet(ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString), ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]]()))
+      when(mockDataCacheService.fetchForm(ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString),
+        ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]]()))
         .thenReturn(Future.successful(Some(s4lDirectors)))
 
-      when(mockS4LService.saveForm(ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString), ArgumentMatchers.any, ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]](), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(CacheMap("", Map("" -> Json.toJson("")))))
+      when(mockDataCacheService.saveForm[Directors](ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString),
+        ArgumentMatchers.any, ArgumentMatchers.any())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]]()))
+        .thenReturn(Future.successful(Fixtures.blankCacheItem))
 
       await(service.getDirectorDetails("12345", "txId")) mustBe cohoDirectors
     }
@@ -466,14 +473,16 @@ class DirectorDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
       when(mockIncorpInfoService.getDirectorDetails(ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(directorDetails))
 
-      when(mockS4LService.fetchAndGet(ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString), ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]]()))
+      when(mockDataCacheService.fetchForm(ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString),
+        ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]]()))
         .thenReturn(Future.successful(None))
 
       when(mockPAYERegConnector.getDirectors(ArgumentMatchers.contains("12345"))(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(Seq(dir)))
 
-      when(mockS4LService.saveForm(ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString), ArgumentMatchers.any, ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]](), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(CacheMap("", Map("" -> Json.toJson("")))))
+      when(mockDataCacheService.saveForm[Directors](ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString), ArgumentMatchers.any,
+        ArgumentMatchers.any())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]]()))
+        .thenReturn(Future.successful(Fixtures.blankCacheItem))
 
       await(service.getDirectorDetails("12345", "txId")) mustBe directorDetails
     }
@@ -488,7 +497,8 @@ class DirectorDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
           )
         )
       )
-      when(mockS4LService.fetchAndGet(ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString), ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]]()))
+      when(mockDataCacheService.fetchForm(ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString),
+        ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]]()))
         .thenReturn(Future.successful(None))
 
       when(mockPAYERegConnector.getDirectors(ArgumentMatchers.contains("12345"))(ArgumentMatchers.any(), ArgumentMatchers.any()))
@@ -497,8 +507,9 @@ class DirectorDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
       when(mockIncorpInfoService.getDirectorDetails(ArgumentMatchers.anyString(), ArgumentMatchers.anyString())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(directorDetails))
 
-      when(mockS4LService.saveForm(ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString), ArgumentMatchers.any, ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]](), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(CacheMap("", Map("" -> Json.toJson("")))))
+      when(mockDataCacheService.saveForm[Directors](ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString), ArgumentMatchers.any,
+        ArgumentMatchers.any())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]]()))
+        .thenReturn(Future.successful(Fixtures.blankCacheItem))
 
       await(service.getDirectorDetails("12345", "txId")) mustBe directorDetails
     }
@@ -516,7 +527,8 @@ class DirectorDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
       when(mockIncorpInfoService.getDirectorDetails(ArgumentMatchers.anyString(), ArgumentMatchers.anyString())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(directorDetails))
 
-      when(mockS4LService.fetchAndGet(ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString), ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]]()))
+      when(mockDataCacheService.fetchForm(ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString),
+        ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]]()))
         .thenReturn(Future.successful(None))
 
       when(mockPAYERegConnector.getDirectors(ArgumentMatchers.contains("12345"))(ArgumentMatchers.any(), ArgumentMatchers.any()))
@@ -538,7 +550,7 @@ class DirectorDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
       when(mockPAYERegConnector.upsertDirectors(ArgumentMatchers.contains("12345"), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(Fixtures.validDirectorList))
 
-      when(mockS4LService.clear(ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any()))
+      when(mockDataCacheService.clearCache(ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier]()))
         .thenReturn(Future.successful(returnHttpResponse))
 
       await(service.saveDirectorDetails(Fixtures.validDirectorDetailsViewModel, "12345")) mustBe DownstreamOutcome.Success
@@ -547,8 +559,9 @@ class DirectorDetailsServiceSpec extends PayeComponentSpec with PayeFakedApp {
     "return a success response when the S4L save completes successfully" in new Setup {
       val incompleteCompanyDetailsViewModel: Directors = Directors(directorMapping = Map())
 
-      when(mockS4LService.saveForm(ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString), ArgumentMatchers.any, ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]](), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(CacheMap("", Map("" -> Json.toJson("")))))
+      when(mockDataCacheService.saveForm[Directors](ArgumentMatchers.eq(CacheKeys.DirectorDetails.toString), ArgumentMatchers.any,
+        ArgumentMatchers.any())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Directors]]()))
+        .thenReturn(Future.successful(Fixtures.blankCacheItem))
 
       await(service.saveDirectorDetails(incompleteCompanyDetailsViewModel, "12345")) mustBe DownstreamOutcome.Success
     }

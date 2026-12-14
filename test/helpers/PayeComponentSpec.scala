@@ -20,7 +20,7 @@ import connectors.KeystoreConnector
 import helpers.auth.AuthHelpers
 import helpers.fixtures._
 import helpers.mocks.internal.BusinessRegistrationConnectorMock
-import helpers.mocks.{KeystoreMock, SaveForLaterMock, WSHTTPMock}
+import helpers.mocks.{DataCacheServiceMock, KeystoreMock, WSHTTPMock}
 import models.external.{AuditingInformation, CurrentProfile}
 import org.apache.pekko.util.Timeout
 import org.mockito.Mockito.reset
@@ -87,7 +87,7 @@ trait PayeComponentSpec
       mockEmailService,
       mockAuditConnector,
       mockAddressLookupConnector,
-      mockSessionCache,
+      mockDataCacheService,
       mockFeatureSwitch,
       mockPAYERegConnector,
       mockKeystoreConnector,
@@ -95,11 +95,9 @@ trait PayeComponentSpec
       mockAuthConnector,
       mockOldAuthConnector,
       mockBusinessRegistrationConnector,
-      mockS4LConnector,
       mockHttpClient,
       mockIncorpInfoService,
       mockCompanyDetailsService,
-      mockS4LService,
       mockThresholdService,
       mockEmploymentService,
       mockConfirmationService,
@@ -135,7 +133,7 @@ trait PayeComponentSpec
   trait CodeMocks
     extends BusinessRegistrationConnectorMock
       with KeystoreMock
-      with SaveForLaterMock
+      with DataCacheServiceMock
       with WSHTTPMock
       with MockedComponents
       with MockitoSugar

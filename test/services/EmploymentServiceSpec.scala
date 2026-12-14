@@ -32,7 +32,7 @@ class EmploymentServiceSpec extends PayeComponentSpec {
   implicit val request: FakeRequest[_] = FakeRequest()
 
   def testService(date: LocalDate = LocalDate.of(2018, 1, 1)): EmploymentService = new EmploymentService(
-    s4LService = mockS4LService,
+    dataCacheService = mockDataCacheService,
     payeRegConnector = mockPayeRegistrationConnector,
     iiService = mockIncorpInfoService
   ) {
@@ -159,7 +159,7 @@ class EmploymentServiceSpec extends PayeComponentSpec {
     "return a View model from S4L" in {
       val partialView = EmployingStaff(Some(EmployingAnyone(employing = false, None)), None, None, None, Some(true))
 
-      when(mockS4LService.fetchAndGet[EmployingStaff](any(), any())(any(), any()))
+      when(mockDataCacheService.fetchForm[EmployingStaff](any(), any())(any(), any()))
         .thenReturn(Future(Some(partialView)))
 
       when(mockIncorpInfoService.getIncorporationDate(any(), any())(any(), any()))
@@ -170,7 +170,7 @@ class EmploymentServiceSpec extends PayeComponentSpec {
     }
 
     "return a view model that's been converted from an api model" in {
-      when(mockS4LService.fetchAndGet[EmployingStaff](any(), any())(any(), any()))
+      when(mockDataCacheService.fetchForm[EmployingStaff](any(), any())(any(), any()))
         .thenReturn(Future(None))
 
       when(mockPayeRegistrationConnector.getEmployment(any())(any(), any()))
@@ -184,7 +184,7 @@ class EmploymentServiceSpec extends PayeComponentSpec {
     }
 
     "return an empty view model because both S4L and the api returned nothing" in {
-      when(mockS4LService.fetchAndGet[EmployingStaff](any(), any())(any(), any()))
+      when(mockDataCacheService.fetchForm[EmployingStaff](any(), any())(any(), any()))
         .thenReturn(Future(None))
 
       when(mockPayeRegistrationConnector.getEmployment(any())(any(), any()))
@@ -201,8 +201,8 @@ class EmploymentServiceSpec extends PayeComponentSpec {
   "saveEmploymentView" should {
     "return a view model" when {
       "the view model being processed isn't complete and has been saved into S4L" in {
-        when(mockS4LService.saveForm[EmployingStaff](any(), any(), any())(any(), any(), any()))
-          .thenReturn(Future(Fixtures.blankCacheMap))
+        when(mockDataCacheService.saveForm[EmployingStaff](any(), any(), any())(any(), any()))
+          .thenReturn(Future(Fixtures.blankCacheItem))
 
         val result = await(testService().saveEmployingStaff("testRegId", EmployingStaff(Some(EmployingAnyone(employing = false, None)), None, None, None, Some(true))))
         result mustBe EmployingStaff(Some(EmployingAnyone(employing = false, None)), None, None, None, Some(true))
@@ -212,7 +212,7 @@ class EmploymentServiceSpec extends PayeComponentSpec {
         when(mockPayeRegistrationConnector.upsertEmployment(any(), any())(any(), any()))
           .thenReturn(Future(willEmployNextYearApiModel))
 
-        when(mockS4LService.clear(any())(any(), any()))
+        when(mockDataCacheService.clearCache(any())(any()))
           .thenReturn(Future(HttpResponse(200, "")))
 
         val result = await(testService().saveEmployingStaff("testRegId", willEmployNextYearViewModel))
@@ -223,13 +223,13 @@ class EmploymentServiceSpec extends PayeComponentSpec {
 
   "fetchAndUpdateViewModel" should {
     "return a view model" in {
-      when(mockS4LService.fetchAndGet[EmployingStaff](any(), any())(any(), any()))
+      when(mockDataCacheService.fetchForm[EmployingStaff](any(), any())(any(), any()))
         .thenReturn(Future(Some(alreadyEmployingViewModel)))
 
       when(mockPayeRegistrationConnector.upsertEmployment(any(), any())(any(), any()))
         .thenReturn(Future(alreadyEmployingApiModel))
 
-      when(mockS4LService.clear(any())(any(), any()))
+      when(mockDataCacheService.clearCache(any())(any()))
         .thenReturn(Future(HttpResponse(200, "")))
 
       await(testService().fetchAndUpdateViewModel(identity)) mustBe alreadyEmployingViewModel
@@ -264,14 +264,14 @@ class EmploymentServiceSpec extends PayeComponentSpec {
       s"$functionName" should {
         "return a view model" in {
 
-          when(mockS4LService.fetchAndGet[EmployingStaff](any(), any())(any(), any()))
+          when(mockDataCacheService.fetchForm[EmployingStaff](any(), any())(any(), any()))
             .thenReturn(Future(None))
 
           when(mockPayeRegistrationConnector.getEmployment(any())(any(), any()))
             .thenReturn(Future(None))
 
-          when(mockS4LService.saveForm[EmployingStaff](any(), any(), any())(any(), any(), any()))
-            .thenReturn(Future(Fixtures.blankCacheMap))
+          when(mockDataCacheService.saveForm[EmployingStaff](any(), any(), any())(any(), any()))
+            .thenReturn(Future(Fixtures.blankCacheItem))
 
           when(mockIncorpInfoService.getIncorporationDate(any(), any())(any(), any()))
             .thenReturn(Future.successful(Some(LocalDate.now)))

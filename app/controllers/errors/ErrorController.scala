@@ -30,7 +30,7 @@ import scala.concurrent.{ExecutionContext, Future}
 class ErrorController @Inject()(thresholdService: ThresholdService,
                                 val keystoreConnector: KeystoreConnector,
                                 val companyDetailsService: CompanyDetailsService,
-                                val s4LService: S4LService,
+                                val dataCacheService: DataCacheService,
                                 val incorpInfoService: IncorporationInformationService,
                                 val authConnector: AuthConnector,
                                 val incorporationInformationConnector: IncorporationInformationConnector,

@@ -56,7 +56,6 @@ class SummaryControllerSpec extends PayeComponentSpec with PayeFakedApp {
       mockSubmissionService,
       mockKeystoreConnector,
       mockAuthConnector,
-      mockS4LService,
       mockCompanyDetailsService,
       mockIncorpInfoService,
       mockPayeRegistrationConnector,
@@ -79,7 +78,7 @@ class SummaryControllerSpec extends PayeComponentSpec with PayeFakedApp {
         .thenReturn(Future.successful(Fixtures.validPAYERegistrationAPI))
 
       when(mockEmailService.primeEmailData(ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(Fixtures.blankCacheMap))
+        .thenReturn(Future.successful(Fixtures.blankCacheItem))
 
       when(mockSummaryService.getEmploymentSectionSummary(ArgumentMatchers.anyString(), ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier], ArgumentMatchers.any[Request[AnyContent]]))
         .thenReturn(Future.failed(new InternalError()))

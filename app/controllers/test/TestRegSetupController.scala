@@ -23,7 +23,7 @@ import controllers.{AuthRedirectUrls, PayeBaseController}
 import enums.DownstreamOutcome
 import forms.test.{TestPAYEContactForm, TestPAYERegCompanyDetailsSetupForm, TestPAYERegEmploymentInfoSetupForm, TestPAYERegSetupForm}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents, Request}
-import services.{CompanyDetailsService, IncorporationInformationService, PAYERegistrationService, S4LService}
+import services.{CompanyDetailsService, IncorporationInformationService, PAYERegistrationService}
 import uk.gov.hmrc.auth.core.AuthConnector
 import views.html.pages.test.{payeRegCompanyDetailsSetup, payeRegEmploymentInfoSetup, payeRegPAYEContactSetup, payeRegistrationSetup}
 
@@ -35,7 +35,6 @@ class TestRegSetupController @Inject()(val payeRegService: PAYERegistrationServi
                                        val keystoreConnector: KeystoreConnector,
                                        val testBusinessRegConnector: TestBusinessRegConnector,
                                        val authConnector: AuthConnector,
-                                       val s4LService: S4LService,
                                        val companyDetailsService: CompanyDetailsService,
                                        val incorpInfoService: IncorporationInformationService,
                                        val incorporationInformationConnector: IncorporationInformationConnector,

@@ -33,7 +33,7 @@ class KeystoreConnectorSpec extends PayeComponentSpec {
   val mockMetricsService: MetricsService = app.injector.instanceOf[MetricsService]
 
   val connector: KeystoreConnector = new KeystoreConnector (
-    mockSessionCache,
+    mockDataCacheConnector,
     mockMetricsService,
     mockSessionRepository
   ) {
@@ -73,7 +73,7 @@ class KeystoreConnectorSpec extends PayeComponentSpec {
       val list = List(testModel)
       val returnSessionMap = SessionMap("testSessionId", "testRegId", "testTxId", Map("testKey" -> Json.toJson(list)))
 
-      when(mockSessionCache.fetchAndGetEntry[List[TestModel]](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any()))
+      when(mockDataCacheService.fetchForm[List[TestModel]](ArgumentMatchers.any(),ArgumentMatchers.any())(ArgumentMatchers.any(),ArgumentMatchers.any()))
         .thenReturn(Future.successful(Some(list)))
 
       when(mockSessionRepository.getSessionMap(ArgumentMatchers.any()))
@@ -88,7 +88,7 @@ class KeystoreConnectorSpec extends PayeComponentSpec {
     "return a CurrentProfile" in {
       val cp = CurrentProfile("regId", CompanyRegistrationProfile("held", "txId", None), "", payeRegistrationSubmitted = false, None)
 
-      when(mockSessionCache.fetchAndGetEntry[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any()))
+      when(mockDataCacheService.fetchForm[CurrentProfile](ArgumentMatchers.any(),ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(Some(cp)))
 
       when(mockSessionRepository.upsertSessionMap(ArgumentMatchers.any()))

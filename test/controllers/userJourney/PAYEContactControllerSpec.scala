@@ -51,7 +51,6 @@ class PAYEContactControllerSpec extends PayeComponentSpec with PayeFakedApp {
       mockKeystoreConnector,
       mockAuthConnector,
       mockPrepopService,
-      mockS4LService,
       mockIncorpInfoService,
       mockAuditService,
       mockIncorpInfoConnector,

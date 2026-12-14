@@ -33,7 +33,6 @@ import scala.concurrent.{ExecutionContext, Future}
 @Singleton
 class NatureOfBusinessController @Inject()(val natureOfBusinessService: NatureOfBusinessService,
                                            val keystoreConnector: KeystoreConnector,
-                                           val s4LService: S4LService,
                                            val companyDetailsService: CompanyDetailsService,
                                            val incorpInfoService: IncorporationInformationService,
                                            val authConnector: AuthConnector,

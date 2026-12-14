@@ -32,7 +32,7 @@ class TestCacheControllerSpec extends PayeComponentSpec with PayeFakedApp {
   class Setup extends CodeMocks {
     val controller: TestCacheController = new TestCacheController(
       businessRegConnector = mockBusinessRegistrationConnector,
-      s4LService = mockS4LService,
+      dataCacheService = mockDataCacheService,
       authConnector = mockAuthConnector,
       keystoreConnector = mockKeystoreConnector,
       companyDetailsService = mockCompanyDetailsService,
@@ -54,7 +54,7 @@ class TestCacheControllerSpec extends PayeComponentSpec with PayeFakedApp {
 
         mockBusinessRegFetch(Future(BusinessProfile(registrationID = "1", language = "EN")))
 
-        when(mockS4LService.clear(ArgumentMatchers.any())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any()))
+        when(mockDataCacheService.clearCache(ArgumentMatchers.any())(ArgumentMatchers.any[HeaderCarrier]()))
           .thenReturn(Future.successful(testHttpResponse))
 
         val result: Future[Result] = controller.tearDownS4L()(FakeRequest())

@@ -23,7 +23,6 @@ import models.external.BusinessProfile
 import org.mockito.ArgumentMatchers
 import org.mockito.Mockito.when
 import play.api.mvc.MessagesControllerComponents
-import play.api.test.FakeRequest
 import uk.gov.hmrc.auth.core.AuthConnector
 import uk.gov.hmrc.http.{HeaderCarrier, HttpResponse}
 import views.html.pages.test.coHoCompanyDetailsSetup
@@ -48,7 +47,6 @@ class TestCoHoControllerSpec extends PayeComponentSpec with PayeFakedApp {
       mockKeystoreConnector,
       mockBusinessRegistrationConnector,
       mockAuthConnector,
-      mockS4LService,
       mockCompanyDetailsService,
       mockIncorpInfoService,
       mockIncorpInfoConnector,

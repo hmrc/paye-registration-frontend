@@ -17,35 +17,25 @@
 package itutil
 
 import com.github.tomakehurst.wiremock.client.WireMock._
+import com.github.tomakehurst.wiremock.stubbing.StubMapping
 import models.api.SessionMap
 import models.external.{CompanyRegistrationProfile, CurrentProfile}
 import org.mongodb.scala.bson.BsonDocument
 import org.scalatest.BeforeAndAfterEach
 import play.api.libs.json._
 import repositories.SessionRepository
-import uk.gov.hmrc.crypto.{ApplicationCrypto, Sensitive}
-import uk.gov.hmrc.crypto.json.JsonEncryption
-
-import scala.concurrent.ExecutionContext
+import uk.gov.hmrc.crypto.Sensitive
 import uk.gov.hmrc.mongo.test.MongoSupport
 
 import java.util.concurrent.TimeUnit
 import scala.concurrent.duration._
-import scala.concurrent.{Await, Future}
+import scala.concurrent.{Await, ExecutionContext, Future}
 
 trait CachingStub extends MongoSupport with BeforeAndAfterEach {
   self: IntegrationSpecBase =>
 
-  case class SensitiveT[T](override val decryptedValue: T) extends Sensitive[T]
-  
-  implicit lazy val jsonCrypto = new ApplicationCrypto(app.configuration.underlying).JsonCrypto
-
-  implicit lazy val encryptionFormat = JsonEncryption.sensitiveEncrypter[JsObject, SensitiveT[JsObject]]
   lazy val ec: ExecutionContext = ExecutionContext.global
   lazy val repo = new SessionRepository(app.configuration, mongoComponent)(ec)
-
-  def customAwait[A](future: Future[A])(implicit timeout: Duration): A = Await.result(future, timeout)
-
   val defaultTimeout: FiniteDuration = new FiniteDuration(5, TimeUnit.SECONDS)
 
   override def beforeEach(): Unit = {
@@ -55,7 +45,7 @@ trait CachingStub extends MongoSupport with BeforeAndAfterEach {
     resetWiremock()
   }
 
-  def stubSessionCacheMetadata(session: String, regId: String, submitted: Boolean = false) = {
+  def stubSessionCacheMetadata(session: String, regId: String, submitted: Boolean = false): Boolean = {
     customAwait(repo.ensureIndexes())(defaultTimeout)
     customAwait(repo.collection.deleteMany(BsonDocument()).toFuture())(defaultTimeout)
 
@@ -81,7 +71,9 @@ trait CachingStub extends MongoSupport with BeforeAndAfterEach {
     if (data != dataFromDb) throw new Exception(s"Data in database doesn't match expected data:\n expected data $data was not equal to actual data $dataFromDb")
   }
 
-  def stubPayeRegDocumentStatus(regId: String) = {
+  def customAwait[A](future: Future[A])(implicit timeout: Duration): A = Await.result(future, timeout)
+
+  def stubPayeRegDocumentStatus(regId: String): StubMapping = {
     val payeRegUrl = s"/paye-registration/$regId/status"
     stubFor(get(urlMatching(payeRegUrl))
       .willReturn(
@@ -98,13 +90,12 @@ trait CachingStub extends MongoSupport with BeforeAndAfterEach {
     )
   }
 
-  def stubS4LGet(regId: String, key: String, data: String) = {
+  def stubS4LGet(regId: String, key: String, data: String): StubMapping = {
     val s4lData = Json.parse(data).as[JsObject]
-    val encData = encryptionFormat.writes(SensitiveT(s4lData)).as[JsString]
 
     val s4LResponse = Json.obj(
       "id" -> key,
-      "data" -> Json.obj(key -> encData)
+      "data" -> Json.obj(key -> s4lData)
     )
 
     stubFor(get(urlMatching(s"/save4later/paye-registration-frontend/$regId"))
@@ -116,13 +107,12 @@ trait CachingStub extends MongoSupport with BeforeAndAfterEach {
     )
   }
 
-  def stubS4LPut(regId: String, key: String, data: String) = {
+  def stubS4LPut(regId: String, key: String, data: String): StubMapping = {
     val s4lData = Json.parse(data).as[JsObject]
-    val encData = encryptionFormat.writes(SensitiveT(s4lData)).as[JsString]
 
     val s4LResponse = Json.obj(
       "id" -> key,
-      "data" -> Json.obj(key -> encData)
+      "data" -> Json.obj(key -> s4lData)
     )
 
     stubFor(put(urlMatching(s"/save4later/paye-registration-frontend/$regId/data/$key"))
@@ -133,5 +123,7 @@ trait CachingStub extends MongoSupport with BeforeAndAfterEach {
       )
     )
   }
+
+  case class SensitiveT[T](override val decryptedValue: T) extends Sensitive[T]
 
 }

@@ -31,7 +31,7 @@ import scala.concurrent.{ExecutionContext, Future}
 class PAYERegistrationService @Inject()(val payeRegistrationConnector: PAYERegistrationConnector,
                                             val keyStoreConnector: KeystoreConnector,
                                             val currentProfileService: CurrentProfileService,
-                                            val s4LService: S4LService)(implicit val ec: ExecutionContext) extends Logging {
+                                            val dataCacheService: DataCacheService)(implicit val ec: ExecutionContext) extends Logging {
 
   def assertRegistrationFootprint(regId: String, txId: String)(implicit hc: HeaderCarrier, request: Request[_]): Future[DownstreamOutcome.Value] = {
     payeRegistrationConnector.createNewRegistration(regId, txId)
@@ -75,7 +75,7 @@ class PAYERegistrationService @Inject()(val payeRegistrationConnector: PAYERegis
   }
 
   private def tearDownUserData(regId: String, txId: String)(implicit hc: HeaderCarrier, request: Request[_]): Future[RegistrationDeletion.Value] = for {
-    _ <- s4LService.clear(regId)
+    _ <- dataCacheService.clearCache(regId)
     response <- payeRegistrationConnector.deleteRegistrationForRejectedIncorp(regId, txId)
   } yield response
 
@@ -84,7 +84,7 @@ class PAYERegistrationService @Inject()(val payeRegistrationConnector: PAYERegis
       if (regId != profile.registrationID) {
         Future.successful(RegistrationDeletion.forbidden)
       } else {
-        s4LService.clear(regId) flatMap { _ =>
+        dataCacheService.clearCache(regId) flatMap { _ =>
           payeRegistrationConnector.deleteCurrentRegistrationInProgress(regId, profile.companyTaxRegistration.transactionId)
         }
       }

@@ -36,8 +36,7 @@ import javax.inject.{Inject, Singleton}
 import scala.concurrent.{ExecutionContext, Future}
 
 @Singleton
-class CompanyDetailsController @Inject()(val s4LService: S4LService,
-                                         val keystoreConnector: KeystoreConnector,
+class CompanyDetailsController @Inject()(val keystoreConnector: KeystoreConnector,
                                          val companyDetailsService: CompanyDetailsService,
                                          val incorpInfoService: IncorporationInformationService,
                                          val authConnector: AuthConnector,

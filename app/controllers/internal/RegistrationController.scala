@@ -22,7 +22,7 @@ import controllers.{AuthRedirectUrls, PayeBaseController}
 import enums.{IncorporationStatus, RegistrationDeletion}
 import play.api.libs.json.{JsObject, JsSuccess, JsValue}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
-import services.{CompanyDetailsService, IncorporationInformationService, PAYERegistrationService, S4LService}
+import services.{CompanyDetailsService, DataCacheService, IncorporationInformationService, PAYERegistrationService}
 import uk.gov.hmrc.auth.core.AuthConnector
 import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.play.http.HeaderCarrierConverter
@@ -34,7 +34,7 @@ class RegistrationController @Inject()(val keystoreConnector: KeystoreConnector,
                                        val payeRegistrationConnector: PAYERegistrationConnector,
                                        val authConnector: AuthConnector,
                                        val companyDetailsService: CompanyDetailsService,
-                                       val s4LService: S4LService,
+                                       val dataCacheService: DataCacheService,
                                        val incorpInfoService: IncorporationInformationService,
                                        val payeRegistrationService: PAYERegistrationService,
                                        val incorporationInformationConnector: IncorporationInformationConnector,

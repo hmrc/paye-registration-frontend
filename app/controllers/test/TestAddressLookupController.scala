@@ -32,7 +32,6 @@ class TestAddressLookupController @Inject()(val companyDetailsService: CompanyDe
                                                 val keystoreConnector: KeystoreConnector,
                                                 val payeContactService: PAYEContactService,
                                                 val authConnector: AuthConnector,
-                                                val s4LService: S4LService,
                                                 val incorpInfoService: IncorporationInformationService,
                                                 val prepopService: PrepopulationService,
                                                 val incorporationInformationConnector: IncorporationInformationConnector,

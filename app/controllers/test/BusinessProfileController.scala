@@ -22,7 +22,7 @@ import connectors.test.TestBusinessRegConnector
 import controllers.{AuthRedirectUrls, PayeBaseController}
 import models.external.BusinessProfile
 import play.api.mvc.{AnyContent, MessagesControllerComponents, Request}
-import services.{CompanyDetailsService, IncorporationInformationService, PAYERegistrationService, S4LService}
+import services.{CompanyDetailsService, IncorporationInformationService, PAYERegistrationService}
 import uk.gov.hmrc.auth.core.AuthConnector
 
 import javax.inject.Inject
@@ -31,7 +31,6 @@ import scala.concurrent.{ExecutionContext, Future}
 class BusinessProfileController @Inject()(val keystoreConnector: KeystoreConnector,
                                               val businessRegConnector: BusinessRegistrationConnector,
                                               val authConnector: AuthConnector,
-                                              val s4LService: S4LService,
                                               val companyDetailsService: CompanyDetailsService,
                                               val incorpInfoService: IncorporationInformationService,
                                               val testBusinessRegConnector: TestBusinessRegConnector,

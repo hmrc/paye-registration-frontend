@@ -48,7 +48,6 @@ class PayeStartControllerSpec extends PayeComponentSpec with PayeFakedApp with L
       payeRegistrationService = mockPayeRegService,
       keystoreConnector = mockKeystoreConnector,
       authConnector = mockAuthConnector,
-      s4LService = mockS4LService,
       companyDetailsService = mockCompanyDetailsService,
       incorpInfoService = mockIncorpInfoService,
       businessRegistrationConnector = mockBusinessRegistrationConnector,

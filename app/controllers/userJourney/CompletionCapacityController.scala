@@ -31,7 +31,6 @@ import scala.concurrent.{ExecutionContext, Future}
 @Singleton
 class CompletionCapacityController @Inject()(val completionCapacityService: CompletionCapacityService,
                                              val keystoreConnector: KeystoreConnector,
-                                             val s4LService: S4LService,
                                              val companyDetailsService: CompanyDetailsService,
                                              val incorpInfoService: IncorporationInformationService,
                                              val authConnector: AuthConnector,

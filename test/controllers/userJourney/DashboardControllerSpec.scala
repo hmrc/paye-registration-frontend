@@ -28,7 +28,6 @@ class DashboardControllerSpec extends PayeComponentSpec with PayeFakedApp {
     val controller: DashboardController = new DashboardController(
       keystoreConnector = mockKeystoreConnector,
       authConnector = mockAuthConnector,
-      s4LService = mockS4LService,
       companyDetailsService = mockCompanyDetailsService,
       incorpInfoService = mockIncorpInfoService,
       incorporationInformationConnector = mockIncorpInfoConnector,

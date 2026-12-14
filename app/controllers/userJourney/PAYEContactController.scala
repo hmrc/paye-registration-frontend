@@ -42,7 +42,6 @@ class PAYEContactController @Inject()(val companyDetailsService: CompanyDetailsS
                                       val keystoreConnector: KeystoreConnector,
                                       val authConnector: AuthConnector,
                                       val prepopService: PrepopulationService,
-                                      val s4LService: S4LService,
                                       val incorpInfoService: IncorporationInformationService,
                                       val auditService: AuditService,
                                       val incorporationInformationConnector: IncorporationInformationConnector,

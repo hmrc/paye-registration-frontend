@@ -22,7 +22,7 @@ import connectors.{BusinessRegistrationConnector, IncorporationInformationConnec
 import controllers.{AuthRedirectUrls, PayeBaseController}
 import forms.test.TestCoHoCompanyDetailsForm
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents, Request}
-import services.{CompanyDetailsService, IncorporationInformationService, PAYERegistrationService, S4LService}
+import services.{CompanyDetailsService, IncorporationInformationService, PAYERegistrationService}
 import uk.gov.hmrc.auth.core.AuthConnector
 import views.html.pages.test.coHoCompanyDetailsSetup
 
@@ -35,7 +35,6 @@ class TestCoHoController @Inject()(val testIncorpInfoConnector: TestIncorpInfoCo
                                    val keystoreConnector: KeystoreConnector,
                                    val businessRegConnector: BusinessRegistrationConnector,
                                    val authConnector: AuthConnector,
-                                   val s4LService: S4LService,
                                    val companyDetailsService: CompanyDetailsService,
                                    val incorpInfoService: IncorporationInformationService,
                                    val incorporationInformationConnector: IncorporationInformationConnector,

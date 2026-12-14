@@ -52,7 +52,6 @@ class CompanyDetailsControllerSpec extends PayeComponentSpec with PayeFakedApp {
 
   class Setup {
     val controller = new CompanyDetailsController(
-      mockS4LService,
       mockKeystoreConnector,
       mockCompanyDetailsService,
       mockIncorpInfoService,
@@ -308,8 +307,9 @@ class CompanyDetailsControllerSpec extends PayeComponentSpec with PayeFakedApp {
         when(mockPrepopulationService.getBusinessContactDetails(ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any()))
           .thenReturn(Future.successful(Fixtures.validCompanyDetailsViewModel.businessContactDetails))
 
-        when(mockS4LService.saveForm[CompanyDetailsView](ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any()))
-          .thenReturn(Future.successful(CacheMap("key", Map.empty)))
+        when(mockDataCacheService.saveForm[CompanyDetailsView](ArgumentMatchers.any(), ArgumentMatchers.any(),
+          ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+          .thenReturn(Future.successful(Fixtures.blankCacheItem))
 
         AuthHelpers.showAuthorisedWithCP(controller.businessContactDetails, Fixtures.validCurrentProfile, fakeRequest()) {
           result =>

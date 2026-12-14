@@ -32,7 +32,6 @@ import scala.concurrent.{ExecutionContext, Future}
 @Singleton
 class DirectorDetailsController @Inject()(val directorDetailsService: DirectorDetailsService,
                                           val keystoreConnector: KeystoreConnector,
-                                          val s4LService: S4LService,
                                           val companyDetailsService: CompanyDetailsService,
                                           val incorpInfoService: IncorporationInformationService,
                                           val authConnector: AuthConnector,

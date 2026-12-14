@@ -45,7 +45,7 @@ class TestSetupController @Inject()(
                                         val keystoreConnector: KeystoreConnector,
                                         val incorporationInformationConnector: IncorporationInformationConnector,
                                         val businessRegConnector: BusinessRegistrationConnector,
-                                        val s4LService: S4LService,
+                                        val dataCacheService: DataCacheService,
                                         mcc: MessagesControllerComponents
                                    )(implicit val ec: ExecutionContext)
   extends PayeBaseController(mcc) with AuthRedirectUrls with Logging {
@@ -63,7 +63,7 @@ class TestSetupController @Inject()(
       _ <- log("CoHoCompanyDetailsTeardown", doCoHoCompanyDetailsTearDown(bp.registrationID))
       _ <- log("AddCoHoCompanyDetails", doAddCoHoCompanyDetails(bp.registrationID, companyName))
       _ <- log("RegTeardown", doIndividualRegTeardown(bp.registrationID))
-      _ <- log("S4LTeardown", doTearDownS4L(bp.registrationID))
+      _ <- log("S4LTeardown", doTearDownDataCache(bp.registrationID))
       _ <- log("CCUpdate", testBusinessRegConnector.updateCompletionCapacity(bp.registrationID, "director"))
     } yield Redirect(controllers.userJourney.routes.PayeStartController.steppingStone())
   }
@@ -102,7 +102,7 @@ class TestSetupController @Inject()(
     testPAYERegConnector.tearDownIndividualRegistration(regId)
   }
 
-  protected[controllers] def doTearDownS4L(regId: String)(implicit request: Request[AnyContent]): Future[String] = {
-    s4LService.clear(regId: String) map (_ => "Save4Later cleared")
+  protected[controllers] def doTearDownDataCache(regId: String)(implicit request: Request[AnyContent]): Future[String] = {
+    dataCacheService.clearCache(regId: String) map (_ => "dataCache cleared")
   }
 }

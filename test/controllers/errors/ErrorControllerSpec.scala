@@ -43,7 +43,7 @@ class ErrorControllerSpec extends PayeComponentSpec with PayeFakedApp {
       mockThresholdService,
       mockKeystoreConnector,
       mockCompanyDetailsService,
-      mockS4LService,
+      mockDataCacheService,
       mockIncorpInfoService,
       mockAuthConnector,
       mockIncorpInfoConnector,

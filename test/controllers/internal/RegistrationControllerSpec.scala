@@ -37,7 +37,7 @@ class RegistrationControllerSpec extends PayeComponentSpec with PayeFakedApp {
       mockPayeRegistrationConnector,
       mockAuthConnector,
       mockCompanyDetailsService,
-      mockS4LService,
+      mockDataCacheService,
       mockIncorpInfoService,
       mockPayeRegService,
       mockIncorpInfoConnector,

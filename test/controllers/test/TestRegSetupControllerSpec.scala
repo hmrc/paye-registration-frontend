@@ -44,7 +44,6 @@ class TestRegSetupControllerSpec extends PayeComponentSpec with PayeFakedApp {
       mockKeystoreConnector,
       mockTestBusRegConnector,
       mockAuthConnector,
-      mockS4LService,
       mockCompanyDetailsService,
       mockIncorpInfoService,
       mockIncorpInfoConnector,

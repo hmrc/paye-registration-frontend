@@ -37,7 +37,6 @@ class TestAddressLookupControllerSpec extends PayeComponentSpec with PayeFakedAp
       keystoreConnector = mockKeystoreConnector,
       payeContactService = mockPAYEContactService,
       authConnector = mockAuthConnector,
-      s4LService = mockS4LService,
       incorpInfoService = mockIncorpInfoService,
       prepopService = mockPrepopService,
       incorporationInformationConnector = mockIncorpInfoConnector,

@@ -30,7 +30,7 @@ import utils.SystemDate
 import java.time.LocalDate
 import scala.concurrent.{ExecutionContext, Future}
 
-class EmploymentService @Inject()(val s4LService: S4LService,
+class EmploymentService @Inject()(val dataCacheService: DataCacheService,
                                       val payeRegConnector: PAYERegistrationConnector,
                                       val iiService: IncorporationInformationService)(implicit val ec: ExecutionContext) {
 
@@ -82,7 +82,7 @@ class EmploymentService @Inject()(val s4LService: S4LService,
   }
 
   def fetchEmployingStaff(implicit hc: HeaderCarrier, cp: CurrentProfile, request: Request[_]): Future[EmployingStaff] = {
-    s4LService.fetchAndGet[EmployingStaff](CacheKeys.EmploymentV2.toString, cp.registrationID) flatMap {
+    dataCacheService.fetchForm[EmployingStaff](cp.registrationID, CacheKeys.EmploymentV2.toString) flatMap {
       case Some(employment) => Future.successful(employment)
       case None => payeRegConnector.getEmployment(cp.registrationID) flatMap { employment =>
         iiService.getIncorporationDate(cp.registrationID, cp.companyTaxRegistration.transactionId) map {
@@ -96,10 +96,10 @@ class EmploymentService @Inject()(val s4LService: S4LService,
 
   private[services] def saveEmployingStaff(regId: String, viewData: EmployingStaff)(implicit hc: HeaderCarrier, request: Request[_]): Future[EmployingStaff] = {
     viewToApi(viewData).fold(
-      view => s4LService.saveForm[EmployingStaff](CacheKeys.EmploymentV2.toString, view, regId) map (_ => view),
+      view => dataCacheService.saveForm[EmployingStaff](regId, CacheKeys.EmploymentV2.toString, view) map (_ => view),
       api => for {
         _ <- payeRegConnector.upsertEmployment(regId, api)
-        _ <- s4LService.clear(regId)
+        _ <- dataCacheService.clearCache(regId)
       } yield viewData
     ) recover {
       case e: Exception => throw new InternalServerException(s"[EmploymentService][saveEmployingStaff] an error Occurred for regId $regId with error - ${e.getMessage}")

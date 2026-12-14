@@ -34,10 +34,10 @@ import scala.concurrent.ExecutionContext
 @Singleton
 class ConfirmationController @Inject()(val keystoreConnector: KeystoreConnector,
                                        val confirmationService: ConfirmationService,
-                                       val s4LService: S4LService,
                                        val companyDetailsService: CompanyDetailsService,
                                        val incorpInfoService: IncorporationInformationService,
                                        val emailService: EmailService,
+                                       val dataCacheService: DataCacheService,
                                        val authConnector: AuthConnector,
                                        val incorporationInformationConnector: IncorporationInformationConnector,
                                        val payeRegistrationService: PAYERegistrationService,
@@ -52,7 +52,7 @@ class ConfirmationController @Inject()(val keystoreConnector: KeystoreConnector,
         Some(acknowledgementReference) <- confirmationService.getAcknowledgementReference(profile.registrationID)
         optFullName <- authConnector.authorise(EmptyPredicate,Retrievals.name).map(_.flatMap(_.name))
         _ <- emailService.sendAcknowledgementEmail(profile, acknowledgementReference, optFullName)
-        _ <- s4LService.clear(profile.registrationID)
+        _ <- dataCacheService.clearCache(profile.registrationID)
       } yield
         Ok(ConfirmationPage(
           acknowledgementReference,

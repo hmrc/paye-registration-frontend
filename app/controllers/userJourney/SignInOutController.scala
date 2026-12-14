@@ -20,7 +20,7 @@ import config.AppConfig
 import connectors.{IncorporationInformationConnector, KeystoreConnector}
 import controllers.{AuthRedirectUrls, PayeBaseController}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
-import services.{CompanyDetailsService, IncorporationInformationService, PAYERegistrationService, S4LService}
+import services.{CompanyDetailsService, IncorporationInformationService, PAYERegistrationService}
 import uk.gov.hmrc.auth.core.AuthConnector
 import views.html.templates.timeout
 
@@ -30,7 +30,6 @@ import scala.concurrent.{ExecutionContext, Future}
 
 @Singleton
 class SignInOutController @Inject()(val authConnector: AuthConnector,
-                                    val s4LService: S4LService,
                                     val companyDetailsService: CompanyDetailsService,
                                     val incorpInfoService: IncorporationInformationService,
                                     val keystoreConnector: KeystoreConnector,

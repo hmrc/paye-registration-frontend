@@ -39,7 +39,6 @@ class PayeStartController @Inject()(val currentProfileService: CurrentProfileSer
                                     val payeRegistrationService: PAYERegistrationService,
                                     val keystoreConnector: KeystoreConnector,
                                     val authConnector: AuthConnector,
-                                    val s4LService: S4LService,
                                     val companyDetailsService: CompanyDetailsService,
                                     val incorpInfoService: IncorporationInformationService,
                                     val businessRegistrationConnector: BusinessRegistrationConnector,

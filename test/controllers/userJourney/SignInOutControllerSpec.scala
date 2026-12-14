@@ -33,7 +33,6 @@ class SignInOutControllerSpec extends PayeComponentSpec with PayeFakedApp {
   class Setup {
     val controller = new SignInOutController(
       mockAuthConnector,
-      mockS4LService,
       mockCompanyDetailsService,
       mockIncorpInfoService,
       mockKeystoreConnector,
