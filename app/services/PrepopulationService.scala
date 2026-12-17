@@ -16,7 +16,7 @@
 
 package services
 
-import common.exceptions.DownstreamExceptions.S4LFetchException
+import common.exceptions.DownstreamExceptions.DataCacheFetchException
 import connectors.BusinessRegistrationConnector
 import enums.CacheKeys
 import models.view.PAYEContactDetails
@@ -87,9 +87,9 @@ class PrepopulationService @Inject()(val busRegConnector: BusinessRegistrationCo
       oAddresses =>
         oAddresses.map {
           _.getOrElse(addressId, {
-            throw new S4LFetchException(s"[PrepopulationService] - [getAddress] No address stored with address ID $addressId for reg ID $regId")
+            throw new DataCacheFetchException(s"[PrepopulationService] - [getAddress] No address stored with address ID $addressId for reg ID $regId")
           })
-        }.getOrElse(throw new S4LFetchException(s"[PrepopulationService] - [getAddress] No address map returned from S4L for reg ID $regId"))
+        }.getOrElse(throw new DataCacheFetchException(s"[PrepopulationService] - [getAddress] No address map returned from S4L for reg ID $regId"))
     }
   }
 }

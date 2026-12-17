@@ -20,21 +20,25 @@ import com.github.tomakehurst.wiremock.client.WireMock.{aResponse, post, stubFor
 import config.AppConfig
 import connectors._
 import enums.IncorporationStatus
-import itutil.{CachingStub, IntegrationSpecBase, WiremockHelper}
+import itutil.{CachingStub, IntegrationSpecBase, SessionStub, WiremockHelper}
 import models.external.{BusinessProfile, CompanyRegistrationProfile, CurrentProfile}
 import play.api.Application
 import play.api.inject.guice.GuiceApplicationBuilder
+import play.api.libs.crypto.DefaultCookieSigner
 import play.api.libs.json.Json
 import play.api.mvc.AnyContentAsEmpty
 import play.api.test.FakeRequest
 import uk.gov.hmrc.http.{HeaderCarrier, SessionId}
+import uk.gov.hmrc.mongo.cache.DataKey
 
 import scala.concurrent.ExecutionContext
 
-class CurrentProfileServiceISpec extends IntegrationSpecBase with CachingStub {
+class CurrentProfileServiceISpec extends IntegrationSpecBase with CachingStub with SessionStub {
   val mockHost: String = WiremockHelper.wiremockHost
   val mockPort: Int = WiremockHelper.wiremockPort
   val mockUrl: String = s"http://$mockHost:$mockPort"
+
+  lazy val defaultCookieSigner: DefaultCookieSigner = app.injector.instanceOf[DefaultCookieSigner]
 
   implicit val request: FakeRequest[AnyContentAsEmpty.type] = FakeRequest()
 
@@ -83,7 +87,6 @@ class CurrentProfileServiceISpec extends IntegrationSpecBase with CachingStub {
   override lazy implicit val ec = app.injector.instanceOf[ExecutionContext]
 
   val sessionId = "session-123"
-  implicit val hc = HeaderCarrier(sessionId = Some(SessionId(sessionId)))
 
   "fetchAndStoreCurrentProfile" should {
     "get a default Current Profile when the regId is part of the allow-list" in {
@@ -143,8 +146,7 @@ class CurrentProfileServiceISpec extends IntegrationSpecBase with CachingStub {
       def getResponse = currentProfileService.fetchAndStoreCurrentProfile
 
       await(getResponse) mustBe expectedCurrentProfile
-
-      verifySessionCacheData(sessionId, "CurrentProfile", Some(expectedCurrentProfile))
+      verifySessionCacheData[CurrentProfile](DataKey("CurrentProfile"),Some(expectedCurrentProfile))
     }
 
     "get a Current Profile" when {
@@ -190,7 +192,7 @@ class CurrentProfileServiceISpec extends IntegrationSpecBase with CachingStub {
 
         await(getResponse) mustBe expectedCurrentProfile
 
-        verifySessionCacheData(sessionId, "CurrentProfile", Some(expectedCurrentProfile))
+        verifySessionCacheData[CurrentProfile](DataKey("CurrentProfile"),Some(expectedCurrentProfile))
       }
 
       "II subscription returns 200 with json response" in {
@@ -245,7 +247,7 @@ class CurrentProfileServiceISpec extends IntegrationSpecBase with CachingStub {
 
         await(getResponse) mustBe expectedCurrentProfile
 
-        verifySessionCacheData(sessionId, "CurrentProfile", Some(expectedCurrentProfile))
+        verifySessionCacheData[CurrentProfile](DataKey("CurrentProfile"),Some(expectedCurrentProfile))
       }
     }
   }

@@ -17,14 +17,16 @@
 package connectors
 
 import com.codahale.metrics.{Counter, Timer}
+import enums.CacheKeys
 import helpers.PayeComponentSpec
 import models.api.SessionMap
 import models.external.{CompanyRegistrationProfile, CurrentProfile}
 import org.mockito.ArgumentMatchers
 import org.mockito.Mockito._
-import play.api.libs.json.{Json, OFormat}
+import play.api.libs.json.{Format, Json, OFormat}
 import play.api.test.FakeRequest
 import services.MetricsService
+import uk.gov.hmrc.http.HeaderCarrier
 
 import scala.concurrent.{ExecutionContext, Future}
 
@@ -88,7 +90,8 @@ class KeystoreConnectorSpec extends PayeComponentSpec {
     "return a CurrentProfile" in {
       val cp = CurrentProfile("regId", CompanyRegistrationProfile("held", "txId", None), "", payeRegistrationSubmitted = false, None)
 
-      when(mockDataCacheService.fetchForm[CurrentProfile](ArgumentMatchers.any(),ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+      when(mockDataCacheConnector.fetchAndGet[CurrentProfile](ArgumentMatchers.contains("testKey"),
+        ArgumentMatchers.contains(CacheKeys.CurrentProfile.toString))(ArgumentMatchers.any[Format[CurrentProfile]]()))
         .thenReturn(Future.successful(Some(cp)))
 
       when(mockSessionRepository.upsertSessionMap(ArgumentMatchers.any()))

@@ -64,7 +64,7 @@ class EmailServiceSpec extends PayeComponentSpec {
           .thenReturn(Future(blankCacheItem))
 
         val result = await(service.primeEmailData("testRegId"))
-        result mustBe Fixtures.blankCacheItem
+        result mustBe blankCacheItem
       }
     }
   }

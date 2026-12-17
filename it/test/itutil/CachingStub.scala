@@ -35,40 +35,11 @@ trait CachingStub extends MongoSupport with BeforeAndAfterEach {
   self: IntegrationSpecBase =>
 
   lazy val ec: ExecutionContext = ExecutionContext.global
-  lazy val repo = new SessionRepository(app.configuration, mongoComponent)(ec)
   val defaultTimeout: FiniteDuration = new FiniteDuration(5, TimeUnit.SECONDS)
 
   override def beforeEach(): Unit = {
     super.beforeEach()
-    customAwait(repo.collection.deleteMany(BsonDocument()).toFuture())(defaultTimeout)
-    await(repo.collection.countDocuments().toFuture()) mustBe 0
     resetWiremock()
-  }
-
-  def stubSessionCacheMetadata(session: String, regId: String, submitted: Boolean = false): Boolean = {
-    customAwait(repo.ensureIndexes())(defaultTimeout)
-    customAwait(repo.collection.deleteMany(BsonDocument()).toFuture())(defaultTimeout)
-
-    val preawait = customAwait(repo.collection.countDocuments().toFuture())(defaultTimeout)
-    val cp = CurrentProfile(
-      registrationID = regId,
-      companyTaxRegistration =
-        CompanyRegistrationProfile(
-          status = "submitted",
-          transactionId = "12345"),
-      language = "ENG",
-      payeRegistrationSubmitted = submitted,
-      incorpStatus = None
-    )
-    val currentProfileMapping: Map[String, JsValue] = Map("CurrentProfile" -> Json.toJson(cp))
-    val res = customAwait(repo.upsertSessionMap(SessionMap(session, regId, "12345", currentProfileMapping)))(defaultTimeout)
-    if (customAwait(repo.collection.countDocuments().toFuture())(defaultTimeout) != preawait + 1) throw new Exception("Error adding data to database")
-    res
-  }
-
-  def verifySessionCacheData[T](id: String, key: String, data: Option[T])(implicit format: Format[T]): Unit = {
-    val dataFromDb = customAwait(repo.getSessionMap(id))(defaultTimeout).flatMap(_.getEntry(key))
-    if (data != dataFromDb) throw new Exception(s"Data in database doesn't match expected data:\n expected data $data was not equal to actual data $dataFromDb")
   }
 
   def customAwait[A](future: Future[A])(implicit timeout: Duration): A = Await.result(future, timeout)
@@ -86,40 +57,6 @@ trait CachingStub extends MongoSupport with BeforeAndAfterEach {
                |}
              """.stripMargin
           )
-      )
-    )
-  }
-
-  def stubS4LGet(regId: String, key: String, data: String): StubMapping = {
-    val s4lData = Json.parse(data).as[JsObject]
-
-    val s4LResponse = Json.obj(
-      "id" -> key,
-      "data" -> Json.obj(key -> s4lData)
-    )
-
-    stubFor(get(urlMatching(s"/save4later/paye-registration-frontend/$regId"))
-      .willReturn(
-        aResponse().
-          withStatus(200).
-          withBody(s4LResponse.toString())
-      )
-    )
-  }
-
-  def stubS4LPut(regId: String, key: String, data: String): StubMapping = {
-    val s4lData = Json.parse(data).as[JsObject]
-
-    val s4LResponse = Json.obj(
-      "id" -> key,
-      "data" -> Json.obj(key -> s4lData)
-    )
-
-    stubFor(put(urlMatching(s"/save4later/paye-registration-frontend/$regId/data/$key"))
-      .willReturn(
-        aResponse().
-          withStatus(200).
-          withBody(s4LResponse.toString())
       )
     )
   }

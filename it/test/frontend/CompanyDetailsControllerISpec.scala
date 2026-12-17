@@ -24,12 +24,14 @@ import play.api.Application
 import play.api.http.HeaderNames
 import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.libs.crypto.DefaultCookieSigner
+import uk.gov.hmrc.mongo.cache.DataKey
 
 import java.util.UUID
 
 class CompanyDetailsControllerISpec extends IntegrationSpecBase
   with LoginStub
   with CachingStub
+  with SessionStub
   with BeforeAndAfterEach
   with WiremockHelper
   with RequestsFinder {
@@ -98,7 +100,7 @@ class CompanyDetailsControllerISpec extends IntegrationSpecBase
 
       val csrfToken = UUID.randomUUID().toString
 
-      stubSessionCacheMetadata(SessionId, testRegId)
+      cacheCustomerProfile(testRegId)
 
       val roDoc = s"""{"line1":"1","line2":"2","postCode":"pc"}"""
       val payeDoc =
@@ -109,7 +111,7 @@ class CompanyDetailsControllerISpec extends IntegrationSpecBase
            |"businessContactDetails": {}
            |}""".stripMargin
 
-      stubS4LGet(testRegId, "CompanyDetails", payeDoc)
+      cacheSessionData[String](DataKey("CompanyDetails"), payeDoc)
 
       val updatedPayeDoc =
         s"""{

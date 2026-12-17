@@ -18,22 +18,29 @@ package services
 
 import config.AppConfig
 import connectors._
-import enums.{CacheKeys, IncorporationStatus}
-import itutil.{CachingStub, IntegrationSpecBase, WiremockHelper}
+import enums.IncorporationStatus
+import itutil.{CachingStub, IntegrationSpecBase, SessionStub, WiremockHelper}
 import models.external.{CompanyRegistrationProfile, CurrentProfile}
 import play.api.Application
 import play.api.inject.guice.GuiceApplicationBuilder
+import play.api.libs.crypto.DefaultCookieSigner
 import play.api.test.FakeRequest
-import uk.gov.hmrc.http.{HeaderCarrier, SessionId}
+import uk.gov.hmrc.mongo.cache.DataKey
 
 import java.util.UUID
 import scala.concurrent.ExecutionContext
 
-class SubmissionServiceISpec extends IntegrationSpecBase with CachingStub {
+class SubmissionServiceISpec extends IntegrationSpecBase with CachingStub with SessionStub {
+  override lazy val app: Application = new GuiceApplicationBuilder()
+    .configure(config)
+    .build()
+  lazy val defaultCookieSigner: DefaultCookieSigner = app.injector.instanceOf[DefaultCookieSigner]
+  lazy val payeRegistrationConnector = app.injector.instanceOf[PAYERegistrationConnector]
+  lazy val keystoreConnector = app.injector.instanceOf[KeystoreConnector]
+  lazy val incorpInfoConnector = app.injector.instanceOf[IncorporationInformationConnector]
   val mockHost: String = WiremockHelper.wiremockHost
   val mockPort: Int = WiremockHelper.wiremockPort
   val mockUrl: String = s"http://$mockHost:$mockPort"
-
   val config: Map[String, String] = Map(
     "microservice.services.paye-registration.host" -> s"$mockHost",
     "microservice.services.paye-registration.port" -> s"$mockPort",
@@ -45,19 +52,9 @@ class SubmissionServiceISpec extends IntegrationSpecBase with CachingStub {
     "regIdAllowlist" -> "cmVnQWxsb3dsaXN0MTIzLHJlZ0FsbG93bGlzdDQ1Ng==",
     "mongodb.uri" -> s"$mongoUri"
   )
-
-  override lazy val app: Application = new GuiceApplicationBuilder()
-    .configure(config)
-    .build()
-
-  lazy val payeRegistrationConnector = app.injector.instanceOf[PAYERegistrationConnector]
-  lazy val keystoreConnector = app.injector.instanceOf[KeystoreConnector]
-  lazy val incorpInfoConnector = app.injector.instanceOf[IncorporationInformationConnector]
   implicit lazy val appConfig = app.injector.instanceOf[AppConfig]
   override lazy implicit val ec = app.injector.instanceOf[ExecutionContext]
-
   val sId = UUID.randomUUID().toString
-  implicit val hc = HeaderCarrier(sessionId = Some(SessionId(sId)))
   implicit val request: FakeRequest[_] = FakeRequest()
 
   def currentProfile(regId: String) = CurrentProfile(
@@ -95,7 +92,7 @@ class SubmissionServiceISpec extends IntegrationSpecBase with CachingStub {
 
       await(getResponse) mustBe Success
 
-      verifySessionCacheData[CurrentProfile](sId, CacheKeys.CurrentProfile.toString, Some(
+      verifySessionCacheData[CurrentProfile](DataKey("CurrentProfile"),Some(
         CurrentProfile(
           registrationID = "12345",
           companyTaxRegistration = CompanyRegistrationProfile(
@@ -121,7 +118,7 @@ class SubmissionServiceISpec extends IntegrationSpecBase with CachingStub {
 
       await(getResponse) mustBe Cancelled
 
-      verifySessionCacheData[CurrentProfile](sId, CacheKeys.CurrentProfile.toString, Some(
+      verifySessionCacheData[CurrentProfile](DataKey("CurrentProfile"),Some(
         CurrentProfile(
           registrationID = "12345",
           companyTaxRegistration = CompanyRegistrationProfile(
@@ -145,7 +142,7 @@ class SubmissionServiceISpec extends IntegrationSpecBase with CachingStub {
 
       await(getResponse) mustBe Failed
 
-      verifySessionCacheData[CurrentProfile](sId, CacheKeys.CurrentProfile.toString, None)
+      verifySessionCacheData[CurrentProfile](DataKey("CurrentProfile"),None)
     }
   }
 }

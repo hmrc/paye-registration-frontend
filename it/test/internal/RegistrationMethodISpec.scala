@@ -16,26 +16,23 @@
 
 package internal
 
-import itutil.{CachingStub, IntegrationSpecBase, LoginStub, WiremockHelper}
+import itutil._
 import models.api.SessionMap
 import models.external.{BusinessProfile, CompanyRegistrationProfile, CurrentProfile}
 import org.scalatest.BeforeAndAfterEach
 import play.api.Application
-import play.api.http.HeaderNames
 import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.libs.crypto.DefaultCookieSigner
 import play.api.libs.json.Json
 import play.api.test.Helpers._
+import uk.gov.hmrc.mongo.cache.DataKey
 
 abstract class RegistrationMethodISpec extends IntegrationSpecBase
   with LoginStub
   with CachingStub
+  with SessionStub
   with BeforeAndAfterEach
   with WiremockHelper {
-
-  val mockHost = WiremockHelper.wiremockHost
-  val mockPort = WiremockHelper.wiremockPort
-  val mockUrl = s"http://$mockHost:$mockPort"
 
   lazy val config = Map(
     "play.filters.csrf.header.bypassHeaders.X-Requested-With" -> "*",
@@ -61,20 +58,20 @@ abstract class RegistrationMethodISpec extends IntegrationSpecBase
     "Csrf-Bypass-value" -> "bm9jaGVjaw==",
     "mongodb.uri" -> s"$mongoUri"
   )
-
   override lazy val app: Application = new GuiceApplicationBuilder()
     .configure(config)
     .build
-
   lazy val defaultCookieSigner: DefaultCookieSigner = app.injector.instanceOf[DefaultCookieSigner]
+  val mockHost = WiremockHelper.wiremockHost
+  val mockPort = WiremockHelper.wiremockPort
+  val mockUrl = s"http://$mockHost:$mockPort"
+  val regId = "3"
+  val companyName = "Foo Ltd"
+  val authorisationToken = "FooBarWizzAuthToken"
 
   override def beforeEach() {
     resetWiremock()
   }
-
-  val regId = "3"
-  val companyName = "Foo Ltd"
-  val authorisationToken = "FooBarWizzAuthToken"
 
   "DELETE registration" should {
     "return 401 if user is not authorised for the session" in {
@@ -92,7 +89,7 @@ abstract class RegistrationMethodISpec extends IntegrationSpecBase
 
       stubSuccessfulLogin()
 
-      stubSessionCacheMetadata("sessionId", regId)
+      cacheCustomerProfile(regId)
 
       val fResponse = buildClientInternal(s"/4/delete", "X-Session-ID" -> "sessionId").delete()
 
@@ -106,7 +103,7 @@ abstract class RegistrationMethodISpec extends IntegrationSpecBase
 
       stubSuccessfulLogin()
 
-      stubSessionCacheMetadata(SessionId, regId, false)
+      cacheCustomerProfile(regId)
 
       val businessProfile = BusinessProfile(
         regId,
@@ -138,7 +135,7 @@ abstract class RegistrationMethodISpec extends IntegrationSpecBase
 
       stubSuccessfulLogin()
 
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       stubDelete(s"/save4later/paye-registration-frontend/$regId", 204, "")
 
@@ -155,7 +152,7 @@ abstract class RegistrationMethodISpec extends IntegrationSpecBase
 
       stubSuccessfulLogin()
 
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       stubDelete(s"/save4later/paye-registration-frontend/$regId", 204, "")
 
@@ -173,7 +170,7 @@ abstract class RegistrationMethodISpec extends IntegrationSpecBase
 
       stubSuccessfulLogin()
 
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       stubDelete(s"/save4later/paye-registration-frontend/$regId", 204, "")
 
@@ -191,7 +188,7 @@ abstract class RegistrationMethodISpec extends IntegrationSpecBase
 
       stubSuccessfulLogin()
 
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       stubDelete(s"/save4later/paye-registration-frontend/$regId", 204, "")
 
@@ -209,7 +206,7 @@ abstract class RegistrationMethodISpec extends IntegrationSpecBase
 
       stubSuccessfulLogin()
 
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       stubDelete(s"/save4later/paye-registration-frontend/$regId", 500, "")
 
@@ -225,7 +222,7 @@ abstract class RegistrationMethodISpec extends IntegrationSpecBase
 
       stubSuccessfulLogin()
 
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       stubDelete(s"/save4later/paye-registration-frontend/$regId", 204, "")
 
@@ -275,7 +272,19 @@ abstract class RegistrationMethodISpec extends IntegrationSpecBase
 
     "return an Ok" when {
       "the users incorp status has been updated and they have a active session" in {
-        await(repo.upsertSessionMap(testSessionMap))
+        cacheSessionData(
+          DataKey[CurrentProfile]("CurrentProfile"),
+          CurrentProfile(
+            registrationID = s"$regId",
+            companyTaxRegistration = CompanyRegistrationProfile(
+              status = "",
+              transactionId = "testTxId"
+            ),
+            language = "en",
+            payeRegistrationSubmitted = false,
+            incorpStatus = None
+          )
+        )
 
         stubDelete(s"/save4later/paye-registration-frontend/$regId", NO_CONTENT, "")
         stubDelete(s"/paye-registration/$regId/delete-rejected-incorp", OK, "")
@@ -325,7 +334,19 @@ abstract class RegistrationMethodISpec extends IntegrationSpecBase
           """.stripMargin
         )
 
-        await(repo.upsertSessionMap(testSessionMap))
+        cacheSessionData(
+          DataKey[CurrentProfile]("CurrentProfile"),
+          CurrentProfile(
+            registrationID = s"$regId",
+            companyTaxRegistration = CompanyRegistrationProfile(
+              status = "",
+              transactionId = "testTxId"
+            ),
+            language = "en",
+            payeRegistrationSubmitted = false,
+            incorpStatus = None
+          )
+        )
 
         val result = await(buildClientInternal("/company-incorporation").post(testIIBody))
         result.status mustBe OK
@@ -354,7 +375,19 @@ abstract class RegistrationMethodISpec extends IntegrationSpecBase
 
     "return an InternalServerError" when {
       "paye reg returns 500 when deleting rejected incorp and they have an active session" in {
-        await(repo.upsertSessionMap(testSessionMap))
+        cacheSessionData(
+          DataKey[CurrentProfile]("CurrentProfile"),
+          CurrentProfile(
+            registrationID = s"$regId",
+            companyTaxRegistration = CompanyRegistrationProfile(
+              status = "",
+              transactionId = "testTxId"
+            ),
+            language = "en",
+            payeRegistrationSubmitted = false,
+            incorpStatus = None
+          )
+        )
 
         stubDelete(s"/save4later/paye-registration-frontend/$regId", INTERNAL_SERVER_ERROR, "")
         stubDelete(s"/paye-registration/$regId/delete-rejected-incorp", INTERNAL_SERVER_ERROR, "")

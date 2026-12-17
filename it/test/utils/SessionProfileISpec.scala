@@ -18,26 +18,32 @@ package utils
 
 import com.github.tomakehurst.wiremock.client.WireMock.{deleteRequestedFor, findAll, urlMatching}
 import connectors.{IncorporationInformationConnector, KeystoreConnector}
-import itutil.{CachingStub, IntegrationSpecBase, WiremockHelper}
+import itutil.{CachingStub, IntegrationSpecBase, SessionStub, WiremockHelper}
 import models.external.CurrentProfile
 import play.api.Application
 import play.api.http.HeaderNames
 import play.api.http.Status.{OK, SEE_OTHER}
 import play.api.inject.guice.GuiceApplicationBuilder
+import play.api.libs.crypto.DefaultCookieSigner
 import play.api.libs.json.Json
 import play.api.mvc.Result
 import play.api.mvc.Results.Ok
 import play.api.test.FakeRequest
 import services.PAYERegistrationService
-import uk.gov.hmrc.http.{HeaderCarrier, SessionId}
 
 import scala.concurrent.{ExecutionContext, Future}
 
-class SessionProfileISpec extends IntegrationSpecBase with CachingStub {
+class SessionProfileISpec extends IntegrationSpecBase with CachingStub with SessionStub {
+  override lazy val app: Application = new GuiceApplicationBuilder()
+    .configure(config)
+    .build()
+  lazy val defaultCookieSigner: DefaultCookieSigner = app.injector.instanceOf[DefaultCookieSigner]
+  lazy val mockKeystoreConnector = app.injector.instanceOf[KeystoreConnector]
+  lazy val mockIncorporationInformationConnector = app.injector.instanceOf[IncorporationInformationConnector]
+  lazy val mockPayeRegistrationService = app.injector.instanceOf[PAYERegistrationService]
   val mockHost: String = WiremockHelper.wiremockHost
   val mockPort: Int = WiremockHelper.wiremockPort
   val mockUrl: String = s"http://$mockHost:$mockPort"
-
   val config: Map[String, String] = Map(
     "auditing.consumer.baseUri.host" -> s"$mockHost",
     "auditing.consumer.baseUri.port" -> s"$mockPort",
@@ -62,17 +68,7 @@ class SessionProfileISpec extends IntegrationSpecBase with CachingStub {
     "defaultCompanyName" -> "VEVTVC1ERUZBVUxULUNPTVBBTlktTkFNRQ==",
     "mongodb.uri" -> s"$mongoUri"
   )
-
-  override lazy val app: Application = new GuiceApplicationBuilder()
-    .configure(config)
-    .build()
-
   val sessionId = "session-123"
-  implicit val hc = HeaderCarrier(sessionId = Some(SessionId(sessionId)))
-
-  lazy val mockKeystoreConnector = app.injector.instanceOf[KeystoreConnector]
-  lazy val mockIncorporationInformationConnector = app.injector.instanceOf[IncorporationInformationConnector]
-  lazy val mockPayeRegistrationService = app.injector.instanceOf[PAYERegistrationService]
 
   implicit val fakeRequest = FakeRequest("GET", "/")
   val testFunc: CurrentProfile => Future[Result] = _ => Future.successful(Ok)
@@ -91,7 +87,7 @@ class SessionProfileISpec extends IntegrationSpecBase with CachingStub {
     "get a Current Profile" when {
       "SessionRepository has one" in new Setup {
 
-        stubSessionCacheMetadata(sessionId, regId, false)
+        cacheCustomerProfile(regId)
 
         val res = await(sessionProfile.withCurrentProfile(testFunc))
         res.header.status mustBe OK

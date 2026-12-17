@@ -326,7 +326,8 @@ class PAYEContactServiceSpec extends PayeComponentSpec {
     }
 
     "return a success response when successfully saving to S4L" in new Setup {
-      when(mockDataCacheService.saveForm[PAYEContactView](ArgumentMatchers.contains(CacheKeys.PAYEContact.toString), ArgumentMatchers.anyString(), ArgumentMatchers.any())
+      when(mockDataCacheService.saveForm[PAYEContactView]( ArgumentMatchers.anyString(),
+        ArgumentMatchers.contains(CacheKeys.PAYEContact.toString),ArgumentMatchers.any())
         (ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[PAYEContactView]]()))
         .thenReturn(Future.successful(blankKeyCacheItem))
 
@@ -449,8 +450,8 @@ class PAYEContactServiceSpec extends PayeComponentSpec {
       when(mockDataCacheService.fetchForm[PAYEContactView](ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any()))
         .thenReturn(Future.successful(Some(PAYEContactView(Some(tstContactDetails), None))))
 
-      when(mockDataCacheService.saveForm[PAYEContactView](ArgumentMatchers.contains(CacheKeys.PAYEContact.toString),
-        ArgumentMatchers.anyString(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+      when(mockDataCacheService.saveForm[PAYEContactView](ArgumentMatchers.contains("12345"), ArgumentMatchers.contains(CacheKeys.PAYEContact.toString),
+        ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(blankKeyCacheItem))
 
       when(mockPrepopulationService.saveContactDetails(ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
@@ -462,14 +463,17 @@ class PAYEContactServiceSpec extends PayeComponentSpec {
     "save a copy of paye contact" in new Setup {
       implicit val request = FakeRequest()
 
-      when(mockDataCacheService.fetchForm[PAYEContactView](ArgumentMatchers.contains(CacheKeys.PAYEContact.toString), ArgumentMatchers.anyString())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[PAYEContactView]]()))
+      when(mockDataCacheService.fetchForm[PAYEContactView](ArgumentMatchers.anyString(),
+        ArgumentMatchers.contains(CacheKeys.PAYEContact.toString))(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[PAYEContactView]]()))
         .thenReturn(Future.successful(Some(PAYEContactView(None, None))))
 
-      when(mockDataCacheService.saveForm[PAYEContactView](ArgumentMatchers.contains(CacheKeys.PAYEContact.toString), ArgumentMatchers.anyString(),
+      when(mockDataCacheService.saveForm[PAYEContactView](ArgumentMatchers.anyString(), ArgumentMatchers.contains(CacheKeys.PAYEContact.toString),
         ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(blankKeyCacheItem))
 
-      when(mockAuditService.auditPAYEContactDetails(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any[ExecutionContext]))
+      when(mockAuditService.auditPAYEContactDetails(ArgumentMatchers.any(),
+        ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(),
+        ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any[ExecutionContext]))
         .thenReturn(Future.successful(AuditResult.Success))
 
       when(mockPrepopulationService.saveContactDetails(ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
@@ -490,11 +494,13 @@ class PAYEContactServiceSpec extends PayeComponentSpec {
     )
 
     "save a copy of paye contact" in new Setup {
-      when(mockDataCacheService.fetchForm[PAYEContactView](ArgumentMatchers.contains(CacheKeys.PAYEContact.toString),
-        ArgumentMatchers.any())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[PAYEContactView]]()))
+      when(mockDataCacheService.fetchForm[PAYEContactView](ArgumentMatchers.any(),
+        ArgumentMatchers.contains(CacheKeys.PAYEContact.toString))(ArgumentMatchers.any[HeaderCarrier](),
+        ArgumentMatchers.any[Format[PAYEContactView]]()))
         .thenReturn(Future.successful(Some(PAYEContactView(None, None))))
-      when(mockDataCacheService.saveForm[PAYEContactView](ArgumentMatchers.contains(CacheKeys.PAYEContact.toString),
-        ArgumentMatchers.anyString(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+      when(mockDataCacheService.saveForm[PAYEContactView](ArgumentMatchers.anyString(),
+        ArgumentMatchers.contains(CacheKeys.PAYEContact.toString),
+        ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(blankKeyCacheItem))
 
       await(service.submitCorrespondence("54321", tstCorrespondenceAddress)) mustBe DownstreamOutcome.Success

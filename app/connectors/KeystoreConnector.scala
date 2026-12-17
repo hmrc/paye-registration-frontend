@@ -66,7 +66,7 @@ class KeystoreConnector @Inject()(val dataCacheConnector: DataCacheConnector,
   def fetchAndGetFromKeystore(key: String)
                              (implicit hc: HeaderCarrier, format: Format[CurrentProfile], request: Request[_]): Future[Option[CurrentProfile]] = {
     metricsService.processOptionalDataWithMetrics(successCounter, emptyResponseCounter, timer) {
-      dataCacheConnector.fetchAndGet(CacheKeys.CurrentProfile.toString, key) flatMap { data =>
+      dataCacheConnector.fetchAndGet(key, CacheKeys.CurrentProfile.toString) flatMap { data =>
         data.fold(Future.successful(data)) { cp =>
           cache(key, cp.registrationID, cp.companyTaxRegistration.transactionId, cp).map(_ => data)
         }

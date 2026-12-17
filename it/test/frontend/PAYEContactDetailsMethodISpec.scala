@@ -19,7 +19,7 @@ package frontend
 import audit.AuditPAYEContactDetails
 import com.github.tomakehurst.wiremock.client.WireMock._
 import enums.CacheKeys
-import itutil.{CachingStub, IntegrationSpecBase, LoginStub, WiremockHelper}
+import itutil.{CachingStub, IntegrationSpecBase, LoginStub, SessionStub, WiremockHelper}
 import org.jsoup.Jsoup
 import org.scalatest.BeforeAndAfterEach
 import org.scalatest.concurrent.Eventually.eventually
@@ -28,6 +28,7 @@ import play.api.http.HeaderNames
 import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.libs.crypto.DefaultCookieSigner
 import play.api.libs.json.{JsObject, JsString, Json}
+import uk.gov.hmrc.mongo.cache.DataKey
 
 import java.util.UUID
 import scala.jdk.CollectionConverters.ListHasAsScala
@@ -35,6 +36,7 @@ import scala.jdk.CollectionConverters.ListHasAsScala
 class PAYEContactDetailsMethodISpec extends IntegrationSpecBase
   with LoginStub
   with CachingStub
+  with SessionStub
   with BeforeAndAfterEach
   with WiremockHelper {
 
@@ -82,7 +84,7 @@ class PAYEContactDetailsMethodISpec extends IntegrationSpecBase
     "not be prepopulated if no data is found in Paye Registration and error is returned from Business Registration" in {
       setupSimpleAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       stubGet(s"/paye-registration/$regId/company-details", 404, "")
       stubGet(s"/paye-registration/$regId/contact-correspond-paye", 404, "")
@@ -109,7 +111,7 @@ class PAYEContactDetailsMethodISpec extends IntegrationSpecBase
     "Return an unpopulated page if PayeReg returns a NotFound response and corrupted data is returned from Business Registration" in {
       setupSimpleAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       val invalidPrepopResponse =
         s"""
@@ -147,7 +149,7 @@ class PAYEContactDetailsMethodISpec extends IntegrationSpecBase
     "Return a prepopulated page if PayeReg returns a NotFound response and data is returned from Business Registration" in {
       setupSimpleAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       val validPrepopResponse =
         s"""
@@ -187,7 +189,7 @@ class PAYEContactDetailsMethodISpec extends IntegrationSpecBase
     "Return a prepopulated page only with Digital contact details as name is no longer mandatory from prepop" in {
       setupSimpleAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       val validPrepopResponse =
         s"""
@@ -239,7 +241,7 @@ class PAYEContactDetailsMethodISpec extends IntegrationSpecBase
     "upsert the contact details in Business Registration" in {
       setupAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       val currentPayeDoc =
         s"""{
@@ -265,7 +267,7 @@ class PAYEContactDetailsMethodISpec extends IntegrationSpecBase
            |   }
            |}""".stripMargin
 
-      stubS4LGet(regId, CacheKeys.PAYEContact.toString, currentPayeDoc)
+      cacheSessionData(DataKey(CacheKeys.PAYEContact.toString), currentPayeDoc)
       stubGet(s"/paye-registration/$regId/contact-correspond-paye", 200, currentPayeDoc)
       stubPatch(s"/paye-registration/$regId/contact-correspond-paye", 200, updatedPayeDoc)
 
@@ -386,7 +388,7 @@ class PAYEContactDetailsMethodISpec extends IntegrationSpecBase
 
       setupAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       stubGet(s"/save4later/paye-registration-frontend/$regId/data/PAYEContact", 200, "")
       stubGet(s"/paye-registration/$regId/contact-correspond-paye", 404, "")
@@ -449,7 +451,7 @@ class PAYEContactDetailsMethodISpec extends IntegrationSpecBase
     "not be prepopulated if an error is returned from Business Registration" in {
       setupSimpleAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       stubGet(s"/business-registration/$regId/contact-details", 200, prepopContactJson)
       stubGet(s"/save4later/paye-registration-frontend/$regId", 404, "")
@@ -496,7 +498,7 @@ class PAYEContactDetailsMethodISpec extends IntegrationSpecBase
 
       setupSimpleAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       stubGet(s"/business-registration/$regId/contact-details", 200, prepopContactJson)
       stubGet(s"/save4later/paye-registration-frontend/$regId", 404, "")
@@ -538,7 +540,7 @@ class PAYEContactDetailsMethodISpec extends IntegrationSpecBase
 
       setupSimpleAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       stubGet(s"/business-registration/$regId/contact-details", 200, prepopContactJson)
       stubGet(s"/save4later/paye-registration-frontend/$regId", 404, "")
@@ -598,12 +600,13 @@ class PAYEContactDetailsMethodISpec extends IntegrationSpecBase
     "upsert PAYE Contact Details in PAYE Registration with a prepop address" in {
       setupAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
       stubPut(s"/save4later/paye-registration-frontend/$regId/data/PAYEContact", 200, dummyS4LResponse)
       stubGet(s"/save4later/paye-registration-frontend/$regId", 404, "")
-      stubS4LGet(regId, CacheKeys.PrePopAddresses.toString, addresses)
+
+      cacheSessionData(DataKey(CacheKeys.PrePopAddresses.toString), addresses)
       stubPatch(s"/paye-registration/$regId/contact-correspond-paye", 200, updatedPayeDoc)
       stubGet(s"/paye-registration/$regId/contact-correspond-paye", 200, updatedPayeDoc)
 
@@ -642,9 +645,9 @@ class PAYEContactDetailsMethodISpec extends IntegrationSpecBase
 
       setupAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
       stubGet(s"/save4later/paye-registration-frontend/$regId", 200, "")
-      stubS4LGet(regId, CacheKeys.PrePopAddresses.toString, addresses)
+      cacheSessionData(DataKey(CacheKeys.PrePopAddresses.toString), addresses)
 
       val sessionCookie = getSessionCookie(Map("csrfToken" -> csrfToken))
       val fResponse = buildClient("/where-to-send-post").
@@ -677,15 +680,14 @@ class PAYEContactDetailsMethodISpec extends IntegrationSpecBase
 
       setupAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       stubGet(s"/save4later/paye-registration-frontend/$regId", 404, "")
       stubPatch(s"/paye-registration/$regId/contact-correspond-paye", 200, updatedPayeDoc)
       stubGet(s"/paye-registration/$regId/company-details", 200, payeDoc)
-      stubS4LGet(regId, CacheKeys.CompanyDetails.toString, payeDoc)
-      stubS4LGet(regId, CacheKeys.PAYEContact.toString, updatedPayeDoc)
-      stubDelete(s"/save4later/paye-registration-frontend/$regId", 200, "")
-      stubS4LPut(regId, CacheKeys.CompanyDetails.toString, dummyS4LResponse)
+      cacheSessionData(DataKey(CacheKeys.CompanyDetails.toString), payeDoc)
+      cacheSessionData(DataKey(CacheKeys.PAYEContact.toString), updatedPayeDoc)
+      cacheSessionData(DataKey(CacheKeys.CompanyDetails.toString), dummyS4LResponse)
 
       val sessionCookie = getSessionCookie(Map("csrfToken" -> csrfToken))
       val fResponse = buildClient("/where-to-send-post").
@@ -732,15 +734,14 @@ class PAYEContactDetailsMethodISpec extends IntegrationSpecBase
 
       setupAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       stubGet(s"/save4later/paye-registration-frontend/$regId", 404, "")
       stubPatch(s"/paye-registration/$regId/contact-correspond-paye", 200, updatedPayeDoc)
       stubGet(s"/paye-registration/$regId/company-details", 200, payeDoc)
-      stubS4LGet(regId, CacheKeys.CompanyDetails.toString, payeDoc)
-      stubS4LGet(regId, CacheKeys.PAYEContact.toString, updatedPayeDoc)
-      stubDelete(s"/save4later/paye-registration-frontend/$regId", 200, "")
-      stubS4LPut(regId, CacheKeys.CompanyDetails.toString, dummyS4LResponse)
+      cacheSessionData(DataKey(CacheKeys.CompanyDetails.toString), payeDoc)
+      cacheSessionData(DataKey(CacheKeys.PAYEContact.toString), updatedPayeDoc)
+      cacheSessionData(DataKey(CacheKeys.CompanyDetails.toString), dummyS4LResponse)
 
       val sessionCookie = getSessionCookie(Map("csrfToken" -> csrfToken))
       val fResponse = buildClient("/where-to-send-post").
@@ -831,7 +832,7 @@ class PAYEContactDetailsMethodISpec extends IntegrationSpecBase
 
       setupSimpleAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
       stubPut(s"/save4later/paye-registration-frontend/$regId/data/PAYEContact", 200, dummyS4LResponse)

@@ -17,7 +17,7 @@
 package frontend
 
 import com.github.tomakehurst.wiremock.client.WireMock._
-import itutil.{CachingStub, IntegrationSpecBase, LoginStub, WiremockHelper}
+import itutil._
 import models.external.CurrentProfile
 import org.scalatest.BeforeAndAfterEach
 import play.api.Application
@@ -25,10 +25,12 @@ import play.api.http.HeaderNames
 import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.libs.crypto.DefaultCookieSigner
 import play.mvc.Http.Status
+import uk.gov.hmrc.mongo.cache.DataKey
 
 class RestartPAYEISpec extends IntegrationSpecBase
   with LoginStub
   with CachingStub
+  with SessionStub
   with BeforeAndAfterEach
   with WiremockHelper {
 
@@ -115,7 +117,7 @@ class RestartPAYEISpec extends IntegrationSpecBase
 
         response.status mustBe 303
         response.header("Location") mustBe Some("/register-for-paye/start-pay-as-you-earn")
-        verifySessionCacheData[CurrentProfile](SessionId, key = "CurrentProfile", None)
+        verifySessionCacheData[CurrentProfile](DataKey("CurrentProfile"),None)
         verify(getRequestedFor(urlEqualTo(s"/business-registration/business-tax-registration")))
         verify(getRequestedFor(urlEqualTo(s"/company-registration/corporation-tax-registration/$regId/corporation-tax-registration")))
       }
@@ -124,7 +126,7 @@ class RestartPAYEISpec extends IntegrationSpecBase
 
         setupSimpleAuthMocks()
         stubSuccessfulLogin()
-        stubSessionCacheMetadata(SessionId, regId)
+        cacheCustomerProfile(regId)
 
         stubFor(delete(urlMatching(s"/paye-registration/$regId/delete"))
           .willReturn(
@@ -141,7 +143,7 @@ class RestartPAYEISpec extends IntegrationSpecBase
 
         response.status mustBe 303
         response.header("Location") mustBe Some("/register-for-paye/start-pay-as-you-earn")
-        verifySessionCacheData[CurrentProfile](SessionId, "CurrentProfile", None)
+        verifySessionCacheData[CurrentProfile](DataKey("CurrentProfile"),None)
       }
     }
 
@@ -150,7 +152,7 @@ class RestartPAYEISpec extends IntegrationSpecBase
 
         setupSimpleAuthMocks()
         stubSuccessfulLogin()
-        stubSessionCacheMetadata(SessionId, regId)
+        cacheCustomerProfile(regId)
 
         stubFor(delete(urlMatching(s"/paye-registration/$regId/delete"))
           .willReturn(
@@ -175,7 +177,7 @@ class RestartPAYEISpec extends IntegrationSpecBase
 
         setupSimpleAuthMocks()
         stubSuccessfulLogin()
-        stubSessionCacheMetadata(SessionId, regId)
+        cacheCustomerProfile(regId)
 
         stubFor(delete(urlMatching(s"/paye-registration/$regId/delete"))
           .willReturn(
