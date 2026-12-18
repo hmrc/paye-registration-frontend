@@ -16,6 +16,7 @@
 
 package utils
 
+import _root_.mock.SessionCacheServiceMock
 import enums.{CacheKeys, IncorporationStatus, RegistrationDeletion}
 import helpers.PayeComponentSpec
 import models.external.{CompanyRegistrationProfile, CurrentProfile}
@@ -30,9 +31,16 @@ import scala.concurrent.{ExecutionContext, Future}
 
 class SessionProfileSpec extends PayeComponentSpec {
 
-  class Setup extends CodeMocks {
+  def testFunc: Future[Result] = Future.successful(Ok)
+
+  def validProfile(regSubmitted: Boolean, ackRefStatus: Option[String] = None)
+  = CurrentProfile("regId", CompanyRegistrationProfile("submitted", "txId", ackRefStatus), "", regSubmitted, None)
+
+  implicit val request = FakeRequest()
+
+  class Setup extends CodeMocks with SessionCacheServiceMock {
     val testSession = new SessionProfile {
-      override val keystoreConnector = mockKeystoreConnector
+      override val sessionCacheService = mockSessionCacheService
       override val incorporationInformationConnector = mockIncorpInfoConnector
       override val payeRegistrationService = mockPayeRegService
       override implicit val ec: ExecutionContext = scala.concurrent.ExecutionContext.Implicits.global
@@ -40,25 +48,18 @@ class SessionProfileSpec extends PayeComponentSpec {
     }
   }
 
-  def testFunc: Future[Result] = Future.successful(Ok)
-
-  implicit val request = FakeRequest()
-
-  def validProfile(regSubmitted: Boolean, ackRefStatus: Option[String] = None)
-  = CurrentProfile("regId", CompanyRegistrationProfile("submitted", "txId", ackRefStatus), "", regSubmitted, None)
-
   "calling withCurrentProfile" should {
     "carry out the passed function when it is in the Session Repository" when {
       "payeRegistrationSubmitted is 'false'" in new Setup {
-        mockKeystoreFetchAndGet[CurrentProfile](CacheKeys.CurrentProfile.toString, Some(validProfile(false)))
+        mockSessionCacheGet[CurrentProfile](CacheKeys.CurrentProfile.toString, Some(validProfile(regSubmitted = false)))
 
-        val result = testSession.withCurrentProfile { _ => testFunc }
+        val result: Future[Result] = testSession.withCurrentProfile { _ => testFunc }
         status(result) mustBe OK
       }
 
       "payeRegistrationSubmitted is 'false' and ct is accepted" in new Setup {
 
-        mockKeystoreFetchAndGet[CurrentProfile](CacheKeys.CurrentProfile.toString, Some(validProfile(false, Some("04"))))
+        mockSessionCacheGet[CurrentProfile](CacheKeys.CurrentProfile.toString, Some(validProfile(regSubmitted = false,Some("04"))))
 
         val result = testSession.withCurrentProfile { _ => testFunc }
         status(result) mustBe OK
@@ -66,7 +67,7 @@ class SessionProfileSpec extends PayeComponentSpec {
 
       "payeRegistrationSubmitted is 'true' and withCurrentProfile is called specifying no check of submission status" in new Setup {
 
-        mockKeystoreFetchAndGet[CurrentProfile](CacheKeys.CurrentProfile.toString, Some(validProfile(true)))
+        mockSessionCacheGet[CurrentProfile](CacheKeys.CurrentProfile.toString, Some(validProfile(regSubmitted = false,Some("04"))))
 
         val result = testSession.withCurrentProfile({ _ => testFunc }, checkSubmissionStatus = false)
         status(result) mustBe OK
@@ -75,8 +76,8 @@ class SessionProfileSpec extends PayeComponentSpec {
     "carry out the passed function when nothing is in the Session Repository but there is Something in keystore" when {
       "payeRegistrationSubmitted is 'false' and ct is pending" in new Setup {
         val cp = Some(validProfile(false, Some("04")))
-        mockKeystoreFetchAndGet[CurrentProfile](CacheKeys.CurrentProfile.toString, None)
-        when(mockKeystoreConnector.fetchAndGetFromKeystore(ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any()))
+        mockSessionCacheGet[CurrentProfile](CacheKeys.CurrentProfile.toString, None)
+        when(mockSessionCacheService.get[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
           .thenReturn(Future.successful(cp))
 
         when(mockIncorpInfoConnector.setupSubscription(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
@@ -87,23 +88,22 @@ class SessionProfileSpec extends PayeComponentSpec {
       }
 
       "payeRegistrationSubmitted is 'false' and ct is accepted" in new Setup {
-        val cp = Some(validProfile(false, Some("04")))
-        mockKeystoreFetchAndGet[CurrentProfile](CacheKeys.CurrentProfile.toString, None)
-        when(mockKeystoreConnector.fetchAndGetFromKeystore(ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any()))
+        val cp = Some(validProfile(regSubmitted = false, Some("04")))
+        mockSessionCacheGet[CurrentProfile](CacheKeys.CurrentProfile.toString, None)
+        when(mockSessionCacheService.get[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
           .thenReturn(Future.successful(cp))
 
         when(mockIncorpInfoConnector.setupSubscription(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
           .thenReturn(Future.successful(Some(IncorporationStatus.accepted)))
 
-        val result = testSession.withCurrentProfile { _ => testFunc }
+        val result: Future[Result] = testSession.withCurrentProfile { _ => testFunc }
         status(result) mustBe OK
       }
 
       "payeRegistrationSubmitted is 'false' and ct is rejected" in new Setup {
-        val cp = Some(validProfile(false, Some("04")))
-        mockKeystoreFetchAndGet[CurrentProfile](CacheKeys.CurrentProfile.toString, None)
-        when(mockKeystoreConnector.fetchAndGetFromKeystore(ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any()))
-          .thenReturn(Future.successful(cp))
+        val cp: Option[CurrentProfile] = Some(validProfile(regSubmitted = false, Some("04")))
+        when(mockSessionCacheService.get[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+          .thenReturn(Future.successful(None), Future.successful(cp))
 
         when(mockIncorpInfoConnector.setupSubscription(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
           .thenReturn(Future.successful(Some(IncorporationStatus.rejected)))
@@ -119,7 +119,7 @@ class SessionProfileSpec extends PayeComponentSpec {
     "redirect to post sign in" when {
       "ct is rejected in current profile" in new Setup {
 
-        mockKeystoreFetchAndGet[CurrentProfile](CacheKeys.CurrentProfile.toString, Some(validProfile(true, Some("06"))))
+        mockSessionCacheGet[CurrentProfile](CacheKeys.CurrentProfile.toString, Some(validProfile(regSubmitted = true,Some("06"))))
 
         val result = testSession.withCurrentProfile { _ => testFunc }
         status(result) mustBe SEE_OTHER
@@ -130,7 +130,8 @@ class SessionProfileSpec extends PayeComponentSpec {
     "redirect to dashboard" when {
       "payeRegistrationSubmitted is 'true'" in new Setup {
 
-        mockKeystoreFetchAndGet[CurrentProfile](CacheKeys.CurrentProfile.toString, Some(validProfile(true)))
+        mockSessionCacheGet[CurrentProfile](CacheKeys.CurrentProfile.toString, Some(validProfile(regSubmitted = true, Some("06"))))
+        mockSessionCacheGet[CurrentProfile](CacheKeys.CurrentProfile.toString, Some(validProfile(regSubmitted = true)))
 
         val result = testSession.withCurrentProfile { _ => testFunc }
         status(result) mustBe SEE_OTHER
@@ -140,9 +141,9 @@ class SessionProfileSpec extends PayeComponentSpec {
 
     "redirect to start of journey" when {
       "currentProfile is not in SessionRepository & Keystore" in new Setup {
-        when(mockKeystoreConnector.fetchAndGetFromKeystore(ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any()))
+        when(mockSessionCacheService.get[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
           .thenReturn(Future.successful(None))
-        mockKeystoreFetchAndGet[CurrentProfile](CacheKeys.CurrentProfile.toString, None)
+        mockSessionCacheGet[CurrentProfile](CacheKeys.CurrentProfile.toString, None)
 
         val result = testSession.withCurrentProfile { _ => testFunc }
         status(result) mustBe SEE_OTHER
@@ -153,7 +154,7 @@ class SessionProfileSpec extends PayeComponentSpec {
     "redirect to CT incorporation rejected page" when {
       "incorporation is rejected in currentProfile" in new Setup {
         val cp = validProfile(false).copy(incorpStatus = Some(IncorporationStatus.rejected))
-        mockKeystoreFetchAndGet[CurrentProfile](CacheKeys.CurrentProfile.toString, Some(cp))
+        mockSessionCacheGet[CurrentProfile](CacheKeys.CurrentProfile.toString, Some(cp))
 
         val result = testSession.withCurrentProfile { _ => testFunc }
         status(result) mustBe SEE_OTHER

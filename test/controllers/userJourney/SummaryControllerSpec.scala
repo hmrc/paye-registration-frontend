@@ -26,7 +26,7 @@ import org.mockito.Mockito._
 import play.api.http.Status
 import play.api.mvc.{AnyContent, MessagesControllerComponents, Request, Result}
 import play.api.test.FakeRequest
-import services.{SubmissionService, SummaryService}
+import services.{SessionCacheService, SubmissionService, SummaryService}
 import uk.gov.hmrc.auth.core.AuthConnector
 import uk.gov.hmrc.http.HeaderCarrier
 import views.BaseSelectors
@@ -49,12 +49,12 @@ class SummaryControllerSpec extends PayeComponentSpec with PayeFakedApp {
 
   class Setup extends AuthHelpers {
     override val authConnector: AuthConnector = mockAuthConnector
-    override val keystoreConnector: KeystoreConnector = mockKeystoreConnector
+    override val sessionCacheService: SessionCacheService = mockSessionCacheService
 
     val controller: SummaryController = new SummaryController(
       mockSummaryService,
       mockSubmissionService,
-      mockKeystoreConnector,
+      mockSessionCacheService,
       mockAuthConnector,
       mockCompanyDetailsService,
       mockIncorpInfoService,

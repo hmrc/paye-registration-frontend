@@ -17,7 +17,7 @@
 package utils
 
 import com.github.tomakehurst.wiremock.client.WireMock.{deleteRequestedFor, findAll, urlMatching}
-import connectors.{IncorporationInformationConnector, KeystoreConnector}
+import connectors.IncorporationInformationConnector
 import itutil.{CachingStub, IntegrationSpecBase, SessionStub, WiremockHelper}
 import models.external.CurrentProfile
 import play.api.Application
@@ -29,7 +29,7 @@ import play.api.libs.json.Json
 import play.api.mvc.Result
 import play.api.mvc.Results.Ok
 import play.api.test.FakeRequest
-import services.PAYERegistrationService
+import services.{PAYERegistrationService, SessionCacheService}
 
 import scala.concurrent.{ExecutionContext, Future}
 
@@ -38,7 +38,7 @@ class SessionProfileISpec extends IntegrationSpecBase with CachingStub with Sess
     .configure(config)
     .build()
   lazy val defaultCookieSigner: DefaultCookieSigner = app.injector.instanceOf[DefaultCookieSigner]
-  lazy val mockKeystoreConnector = app.injector.instanceOf[KeystoreConnector]
+  lazy val mockSessionCacheService: SessionCacheService = app.injector.instanceOf[SessionCacheService]
   lazy val mockIncorporationInformationConnector = app.injector.instanceOf[IncorporationInformationConnector]
   lazy val mockPayeRegistrationService = app.injector.instanceOf[PAYERegistrationService]
   val mockHost: String = WiremockHelper.wiremockHost
@@ -76,7 +76,7 @@ class SessionProfileISpec extends IntegrationSpecBase with CachingStub with Sess
 
   trait Setup {
     val sessionProfile = new SessionProfile {
-      override val keystoreConnector: KeystoreConnector = mockKeystoreConnector
+      override val sessionCacheService: SessionCacheService = mockSessionCacheService
       override val incorporationInformationConnector: IncorporationInformationConnector = mockIncorporationInformationConnector
       override val payeRegistrationService: PAYERegistrationService = mockPayeRegistrationService
       lazy implicit val ec = app.injector.instanceOf[ExecutionContext]

@@ -17,7 +17,7 @@
 package controllers.userJourney
 
 import config.AppConfig
-import connectors.{IncorporationInformationConnector, KeystoreConnector}
+import connectors.IncorporationInformationConnector
 import controllers.{AuthRedirectUrls, PayeBaseController}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
 import services._
@@ -32,7 +32,7 @@ import javax.inject.{Inject, Singleton}
 import scala.concurrent.ExecutionContext
 
 @Singleton
-class ConfirmationController @Inject()(val keystoreConnector: KeystoreConnector,
+class ConfirmationController @Inject()(val sessionCacheService: SessionCacheService,
                                        val confirmationService: ConfirmationService,
                                        val companyDetailsService: CompanyDetailsService,
                                        val incorpInfoService: IncorporationInformationService,

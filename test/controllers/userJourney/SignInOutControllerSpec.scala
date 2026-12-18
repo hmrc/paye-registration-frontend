@@ -35,7 +35,7 @@ class SignInOutControllerSpec extends PayeComponentSpec with PayeFakedApp {
       mockAuthConnector,
       mockCompanyDetailsService,
       mockIncorpInfoService,
-      mockKeystoreConnector,
+      mockSessionCacheService,
       mockIncorpInfoConnector,
       mockPayeRegService,
       mockMcc,

@@ -38,6 +38,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
   with LoginStub
   with CachingStub
   with SessionStub
+  with DataCacheStub
   with BeforeAndAfterEach
   with WiremockHelper {
 
@@ -46,9 +47,6 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
     "play.filters.csrf.header.bypassHeaders.Csrf-Token" -> "nocheck",
     "auditing.consumer.baseUri.host" -> s"$mockHost",
     "auditing.consumer.baseUri.port" -> s"$mockPort",
-    "microservice.services.cachable.session-cache.host" -> s"$mockHost",
-    "microservice.services.cachable.session-cache.port" -> s"$mockPort",
-    "microservice.services.cachable.session-cache.domain" -> "keystore",
     "microservice.services.auth.host" -> s"$mockHost",
     "microservice.services.auth.port" -> s"$mockPort",
     "microservice.services.paye-registration.host" -> s"$mockHost",
@@ -99,6 +97,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
       stubPayeRegDocumentStatus(regId)
       cacheCustomerProfile(regId)
 
+
       val companyProfileDoc =
         """
           |{
@@ -113,7 +112,9 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
           |}
         """.stripMargin
       stubGet(s"/incorporation-information/$txId/company-profile", 200, companyProfileDoc)
+      saveDataCache(regId,CacheKeys.CompanyDetails.toString,companyProfileDoc)
       stubGet(s"/save4later/paye-registration-frontend/$regId", 404, "")
+
       val roDoc = s"""{"line1":"1", "line2":"2", "postCode":"pc"}"""
       val payeDoc =
         s"""{

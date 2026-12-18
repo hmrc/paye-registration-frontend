@@ -28,12 +28,12 @@ import scala.concurrent.Future
 
 class CurrentProfileControllerSpec extends PayeComponentSpec with PayeFakedApp {
 
-  val testProfile: BusinessProfile = BusinessProfile("testRegId", "testLang")
   lazy val mockMcc: MessagesControllerComponents = app.injector.instanceOf[MessagesControllerComponents]
+  val testProfile: BusinessProfile = BusinessProfile("testRegId", "testLang")
 
   class Setup {
     val controller: BusinessProfileController = new BusinessProfileController(
-      keystoreConnector = mockKeystoreConnector,
+      sessionCacheService = mockSessionCacheService,
       businessRegConnector = mockBusinessRegistrationConnector,
       authConnector = mockAuthConnector,
       companyDetailsService = mockCompanyDetailsService,
@@ -56,8 +56,9 @@ class CurrentProfileControllerSpec extends PayeComponentSpec with PayeFakedApp {
         when(mockBusinessRegistrationConnector.retrieveCurrentProfile(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any()))
           .thenReturn(Future.successful(testProfile))
 
-        when(mockKeystoreConnector.cache[CurrentProfile](ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any[CurrentProfile]())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any()))
-          .thenReturn(Future.successful(Fixtures.blankSessionMap))
+        when(mockSessionCacheService.save[CurrentProfile](ArgumentMatchers.any(),
+          ArgumentMatchers.any[CurrentProfile]())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any()))
+          .thenReturn(Future.successful(Fixtures.currentProfile))
 
         AuthHelpers.showAuthorised(controller.businessProfileSetup, request) { result =>
           status(result) mustBe OK
@@ -73,8 +74,9 @@ class CurrentProfileControllerSpec extends PayeComponentSpec with PayeFakedApp {
         when(mockTestBusRegConnector.createBusinessProfileEntry(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any()))
           .thenReturn(Future.successful(testProfile))
 
-        when(mockKeystoreConnector.cache[CurrentProfile](ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any[CurrentProfile]())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any()))
-          .thenReturn(Future.successful(Fixtures.blankSessionMap))
+        when(mockSessionCacheService.save[CurrentProfile](ArgumentMatchers.any(),
+          ArgumentMatchers.any[CurrentProfile]())(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any()))
+          .thenReturn(Future.successful(Fixtures.currentProfile))
 
         AuthHelpers.showAuthorised(controller.businessProfileSetup, request) { result =>
           status(result) mustBe OK

@@ -21,11 +21,9 @@ import connectors._
 import connectors.test._
 import controllers.{AuthRedirectUrls, PayeBaseController}
 import enums.DownstreamOutcome
-import play.api.mvc.Results.Redirect
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents, Request}
 import services._
 import uk.gov.hmrc.auth.core.AuthConnector
-import uk.gov.hmrc.http.HeaderCarrier
 import utils.Logging
 
 import javax.inject.{Inject, Singleton}
@@ -42,20 +40,13 @@ class TestSetupController @Inject()(
                                         val testBusinessRegConnector: TestBusinessRegConnector,
                                         val authConnector: AuthConnector,
                                         val payeRegistrationService: PAYERegistrationService,
-                                        val keystoreConnector: KeystoreConnector,
+                                        val sessionCacheService: SessionCacheService,
                                         val incorporationInformationConnector: IncorporationInformationConnector,
                                         val businessRegConnector: BusinessRegistrationConnector,
                                         val dataCacheService: DataCacheService,
                                         mcc: MessagesControllerComponents
                                    )(implicit val ec: ExecutionContext)
   extends PayeBaseController(mcc) with AuthRedirectUrls with Logging {
-
-  private def log[T](f: String, res: Future[T])(implicit ec: ExecutionContext): Future[T] = {
-    res.flatMap(msg => {
-      logger.info(s"[$f] ${msg.toString}")
-      res
-    })
-  }
 
   def testSetup(companyName: String) = isAuthorised { implicit request =>
     for {
@@ -66,6 +57,31 @@ class TestSetupController @Inject()(
       _ <- log("S4LTeardown", doTearDownDataCache(bp.registrationID))
       _ <- log("CCUpdate", testBusinessRegConnector.updateCompletionCapacity(bp.registrationID, "director"))
     } yield Redirect(controllers.userJourney.routes.PayeStartController.steppingStone())
+  }
+
+  private def log[T](f: String, res: Future[T])(implicit ec: ExecutionContext): Future[T] = {
+    res.flatMap(msg => {
+      logger.info(s"[$f] ${msg.toString}")
+      res
+    })
+  }
+
+  protected[controllers] def doCoHoCompanyDetailsTearDown(regId: String)(implicit request: Request[AnyContent]): Future[String] = {
+    testIncorpInfoConnector.teardownIndividualCoHoCompanyDetails(regId).map(_ => "Company details collection removed")
+  }
+
+  protected[controllers] def doAddCoHoCompanyDetails(regId: String, companyName: String)(implicit request: Request[AnyContent]): Future[String] = {
+    for {
+      resp <- testIncorpInfoConnector.setupCoHoCompanyDetails(regId, companyName)
+    } yield s"Company Name: $companyName, registration ID: $regId. Response status: ${resp.status}"
+  }
+
+  protected[controllers] def doIndividualRegTeardown(regId: String)(implicit request: Request[AnyContent]): Future[DownstreamOutcome.Value] = {
+    testPAYERegConnector.tearDownIndividualRegistration(regId)
+  }
+
+  protected[controllers] def doTearDownDataCache(regId: String)(implicit request: Request[AnyContent]): Future[String] = {
+    dataCacheService.clearCache(regId: String) map (_ => "dataCache cleared")
   }
 
   def updateStatus(status: String) = isAuthorised { implicit request =>
@@ -86,23 +102,5 @@ class TestSetupController @Inject()(
     }).recover {
       case _ => InternalServerError(s"Unable to add Incorp Update")
     }
-  }
-
-  protected[controllers] def doCoHoCompanyDetailsTearDown(regId: String)(implicit request: Request[AnyContent]): Future[String] = {
-    testIncorpInfoConnector.teardownIndividualCoHoCompanyDetails(regId).map(_ => "Company details collection removed")
-  }
-
-  protected[controllers] def doAddCoHoCompanyDetails(regId: String, companyName: String)(implicit request: Request[AnyContent]): Future[String] = {
-    for {
-      resp <- testIncorpInfoConnector.setupCoHoCompanyDetails(regId, companyName)
-    } yield s"Company Name: $companyName, registration ID: $regId. Response status: ${resp.status}"
-  }
-
-  protected[controllers] def doIndividualRegTeardown(regId: String)(implicit request: Request[AnyContent]): Future[DownstreamOutcome.Value] = {
-    testPAYERegConnector.tearDownIndividualRegistration(regId)
-  }
-
-  protected[controllers] def doTearDownDataCache(regId: String)(implicit request: Request[AnyContent]): Future[String] = {
-    dataCacheService.clearCache(regId: String) map (_ => "dataCache cleared")
   }
 }

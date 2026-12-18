@@ -43,7 +43,7 @@ trait MockedComponents {
   val mockTaxYearConfig: TaxYearConfig = mock[TaxYearConfig]
 
   //Connector mocks
-  val mockKeystoreConnector: KeystoreConnector = mock[KeystoreConnector]
+  val mockSessionCacheService: SessionCacheService = mock[SessionCacheService]
   val mockPayeRegistrationConnector: PAYERegistrationConnector = mock[PAYERegistrationConnector]
   val mockAuthConnector: AuthClientConnector = mock[AuthClientConnector]
   val mockOldAuthConnector: AuthClientConnector = mock[AuthClientConnector]

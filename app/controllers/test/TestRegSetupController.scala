@@ -23,7 +23,7 @@ import controllers.{AuthRedirectUrls, PayeBaseController}
 import enums.DownstreamOutcome
 import forms.test.{TestPAYEContactForm, TestPAYERegCompanyDetailsSetupForm, TestPAYERegEmploymentInfoSetupForm, TestPAYERegSetupForm}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents, Request}
-import services.{CompanyDetailsService, IncorporationInformationService, PAYERegistrationService}
+import services.{CompanyDetailsService, IncorporationInformationService, PAYERegistrationService, SessionCacheService}
 import uk.gov.hmrc.auth.core.AuthConnector
 import views.html.pages.test.{payeRegCompanyDetailsSetup, payeRegEmploymentInfoSetup, payeRegPAYEContactSetup, payeRegistrationSetup}
 
@@ -32,7 +32,7 @@ import scala.concurrent.{ExecutionContext, Future}
 
 class TestRegSetupController @Inject()(val payeRegService: PAYERegistrationService,
                                        val testPAYERegConnector: TestPAYERegConnector,
-                                       val keystoreConnector: KeystoreConnector,
+                                       val sessionCacheService: SessionCacheService,
                                        val testBusinessRegConnector: TestBusinessRegConnector,
                                        val authConnector: AuthConnector,
                                        val companyDetailsService: CompanyDetailsService,
@@ -54,15 +54,15 @@ class TestRegSetupController @Inject()(val payeRegService: PAYERegistrationServi
       }
   }
 
-  protected[controllers] def doIndividualRegTeardown(regId: String)(implicit request: Request[AnyContent]): Future[DownstreamOutcome.Value] = {
-    testPAYERegConnector.tearDownIndividualRegistration(regId)
-  }
-
   def individualRegTeardown(regId: String): Action[AnyContent] = isAuthorised { implicit request =>
     doIndividualRegTeardown(regId) map {
       case DownstreamOutcome.Success => Ok(s"Registration successfully cleared for regID $regId")
       case DownstreamOutcome.Failure => InternalServerError(s"Error clearing registration for regID $regId")
     }
+  }
+
+  protected[controllers] def doIndividualRegTeardown(regId: String)(implicit request: Request[AnyContent]): Future[DownstreamOutcome.Value] = {
+    testPAYERegConnector.tearDownIndividualRegistration(regId)
   }
 
   def regSetup: Action[AnyContent] = isAuthorisedWithProfile { implicit request =>

@@ -16,11 +16,11 @@
 
 package helpers
 
-import connectors.KeystoreConnector
 import helpers.auth.AuthHelpers
 import helpers.fixtures._
 import helpers.mocks.internal.BusinessRegistrationConnectorMock
-import helpers.mocks.{DataCacheServiceMock, KeystoreMock, WSHTTPMock}
+import helpers.mocks.{DataCacheServiceMock, WSHTTPMock}
+import mock.SessionCacheServiceMock
 import models.external.{AuditingInformation, CurrentProfile}
 import org.apache.pekko.util.Timeout
 import org.mockito.Mockito.reset
@@ -32,6 +32,7 @@ import play.api.http.{HeaderNames, HttpProtocol, MimeTypes, Status}
 import play.api.mvc.Results.Redirect
 import play.api.mvc.{AnyContentAsEmpty, Call, Result}
 import play.api.test._
+import services.SessionCacheService
 import uk.gov.hmrc.auth.core.AuthConnector
 import uk.gov.hmrc.auth.core.retrieve.Name
 import uk.gov.hmrc.http.{HeaderCarrier, SessionId}
@@ -90,7 +91,7 @@ trait PayeComponentSpec
       mockDataCacheService,
       mockFeatureSwitch,
       mockPAYERegConnector,
-      mockKeystoreConnector,
+      mockSessionCacheService,
       mockPayeRegistrationConnector,
       mockAuthConnector,
       mockOldAuthConnector,
@@ -119,7 +120,7 @@ trait PayeComponentSpec
 
   object AuthHelpers extends AuthHelpers {
     override val authConnector: AuthConnector = mockAuthConnector
-    override val keystoreConnector: KeystoreConnector = mockKeystoreConnector
+    override val sessionCacheService: SessionCacheService = mockSessionCacheService
   }
 
   object Fixtures
@@ -132,7 +133,6 @@ trait PayeComponentSpec
 
   trait CodeMocks
     extends BusinessRegistrationConnectorMock
-      with KeystoreMock
       with DataCacheServiceMock
       with WSHTTPMock
       with MockedComponents

@@ -33,7 +33,7 @@ class PAYERegistrationServiceSpec extends PayeComponentSpec {
   class Setup {
     val service: PAYERegistrationService = new PAYERegistrationService(
       payeRegistrationConnector = mockPAYERegConnector,
-      keyStoreConnector = mockKeystoreConnector,
+      sessionCacheService = mockSessionCacheService,
       currentProfileService = mockCurrentProfileService,
       dataCacheService = mockDataCacheService
     ) {
@@ -73,7 +73,7 @@ class PAYERegistrationServiceSpec extends PayeComponentSpec {
         when(mockPAYERegConnector.deleteRejectedRegistrationDocument(ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
           .thenReturn(Future.successful(RegistrationDeletion.success))
 
-        when(mockKeystoreConnector.remove()(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any()))
+        when(mockSessionCacheService.clear()(ArgumentMatchers.any[HeaderCarrier]()))
           .thenReturn(Future.successful(true))
 
         val result: RegistrationDeletion.Value = await(service.deleteRejectedRegistration("testRegId", "testTxId"))

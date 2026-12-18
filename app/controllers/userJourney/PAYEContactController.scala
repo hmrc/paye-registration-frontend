@@ -19,7 +19,7 @@ package controllers.userJourney
 import common.exceptions.DownstreamExceptions.PPOBAddressNotFoundException
 import common.exceptions.{PPOBAddressNotFoundExceptionType, DataCacheFetchExceptionType}
 import config.AppConfig
-import connectors.{IncorporationInformationConnector, KeystoreConnector}
+import connectors.IncorporationInformationConnector
 import controllers.{AuthRedirectUrls, PayeBaseController}
 import enums.DownstreamOutcome
 import forms.payeContactDetails.{CorrespondenceAddressForm, PAYEContactDetailsForm}
@@ -39,7 +39,7 @@ import scala.concurrent.{ExecutionContext, Future}
 class PAYEContactController @Inject()(val companyDetailsService: CompanyDetailsService,
                                       val payeContactService: PAYEContactService,
                                       val addressLookupService: AddressLookupService,
-                                      val keystoreConnector: KeystoreConnector,
+                                      val sessionCacheService: SessionCacheService,
                                       val authConnector: AuthConnector,
                                       val prepopService: PrepopulationService,
                                       val incorpInfoService: IncorporationInformationService,

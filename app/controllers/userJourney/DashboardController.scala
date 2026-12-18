@@ -17,16 +17,16 @@
 package controllers.userJourney
 
 import config.AppConfig
-import connectors.{IncorporationInformationConnector, KeystoreConnector}
+import connectors.IncorporationInformationConnector
 import controllers.{AuthRedirectUrls, PayeBaseController}
 import play.api.mvc.MessagesControllerComponents
-import services.{CompanyDetailsService, IncorporationInformationService, PAYERegistrationService}
+import services.{CompanyDetailsService, IncorporationInformationService, PAYERegistrationService, SessionCacheService}
 import uk.gov.hmrc.auth.core.AuthConnector
 
 import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 
-class DashboardController @Inject()(val keystoreConnector: KeystoreConnector,
+class DashboardController @Inject()(val sessionCacheService: SessionCacheService,
                                         val authConnector: AuthConnector,
                                         val companyDetailsService: CompanyDetailsService,
                                         val incorpInfoService: IncorporationInformationService,

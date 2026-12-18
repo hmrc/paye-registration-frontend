@@ -46,7 +46,7 @@ class PayeStartControllerSpec extends PayeComponentSpec with PayeFakedApp with L
     def controller() = new PayeStartController(
       currentProfileService = mockCurrentProfileService,
       payeRegistrationService = mockPayeRegService,
-      keystoreConnector = mockKeystoreConnector,
+      sessionCacheService = mockSessionCacheService,
       authConnector = mockAuthConnector,
       companyDetailsService = mockCompanyDetailsService,
       incorpInfoService = mockIncorpInfoService,
@@ -262,7 +262,7 @@ class PayeStartControllerSpec extends PayeComponentSpec with PayeFakedApp with L
   "restartPaye" should {
     "redirect to start" when {
       "the users document is deleted and are going to start their application again" in new Setup {
-        when(mockKeystoreConnector.fetchAndGet[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+        when(mockSessionCacheService.get[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
           .thenReturn(Future.successful(Some(validCurrentProfile("rejected"))))
 
         when(mockPayeRegService.deleteRejectedRegistration(ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
@@ -286,7 +286,7 @@ class PayeStartControllerSpec extends PayeComponentSpec with PayeFakedApp with L
           "testTxId"
         )
 
-        when(mockKeystoreConnector.fetchAndGet[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+        when(mockSessionCacheService.get[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
           .thenReturn(Future.successful(None))
 
         when(mockBusinessRegistrationConnector.retrieveCurrentProfile(ArgumentMatchers.any(), ArgumentMatchers.any()))
@@ -308,7 +308,7 @@ class PayeStartControllerSpec extends PayeComponentSpec with PayeFakedApp with L
 
     "redirect to dashboard" when {
       "the users document has not been deleted as it was not rejected" in new Setup {
-        when(mockKeystoreConnector.fetchAndGet[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+        when(mockSessionCacheService.get[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
           .thenReturn(Future.successful(Some(validCurrentProfile("rejected"))))
 
         when(mockPayeRegService.deleteRejectedRegistration(ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))

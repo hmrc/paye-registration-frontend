@@ -45,10 +45,10 @@ class ConfirmationControllerSpec extends PayeComponentSpec with PayeFakedApp {
 
   class Setup extends AuthHelpers {
     override val authConnector = mockAuthConnector
-    override val keystoreConnector = mockKeystoreConnector
+    override val sessionCacheService = mockSessionCacheService
 
     val controller = new ConfirmationController(
-      mockKeystoreConnector,
+      mockSessionCacheService,
       mockConfirmationService,
       mockCompanyDetailsService,
       mockIncorpInfoService,

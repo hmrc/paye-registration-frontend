@@ -36,7 +36,7 @@ class SubmissionServiceISpec extends IntegrationSpecBase with CachingStub with S
     .build()
   lazy val defaultCookieSigner: DefaultCookieSigner = app.injector.instanceOf[DefaultCookieSigner]
   lazy val payeRegistrationConnector = app.injector.instanceOf[PAYERegistrationConnector]
-  lazy val keystoreConnector = app.injector.instanceOf[KeystoreConnector]
+  lazy val sessionCacheService: SessionCacheService = app.injector.instanceOf[SessionCacheService]
   lazy val incorpInfoConnector = app.injector.instanceOf[IncorporationInformationConnector]
   val mockHost: String = WiremockHelper.wiremockHost
   val mockPort: Int = WiremockHelper.wiremockPort
@@ -72,7 +72,7 @@ class SubmissionServiceISpec extends IntegrationSpecBase with CachingStub with S
     "NOT send the submission if the regId is in allow-list" in {
       val regIdAllowlisted = "regAllowlist123"
 
-      val submissionService = new SubmissionService(payeRegistrationConnector, keystoreConnector, incorpInfoConnector)
+      val submissionService = new SubmissionService(payeRegistrationConnector, sessionCacheService, incorpInfoConnector)
 
       def getResponse = submissionService.submitRegistration(currentProfile(regIdAllowlisted))
 
@@ -86,7 +86,7 @@ class SubmissionServiceISpec extends IntegrationSpecBase with CachingStub with S
       stubPut(s"/paye-registration/$regId/submit-registration", 200, "")
       stubDelete(s"/incorporation-information/subscribe/$transactionId/regime/paye-fe/subscriber/SCRS", 200, "")
 
-      val submissionService = new SubmissionService(payeRegistrationConnector, keystoreConnector, incorpInfoConnector)
+      val submissionService = new SubmissionService(payeRegistrationConnector, sessionCacheService, incorpInfoConnector)
 
       def getResponse = submissionService.submitRegistration(currentProfile(regId))
 
@@ -112,7 +112,7 @@ class SubmissionServiceISpec extends IntegrationSpecBase with CachingStub with S
       stubPut(s"/paye-registration/$regId/submit-registration", 204, "")
       stubDelete(s"/incorporation-information/subscribe/$transactionId/regime/paye-fe/subscriber/SCRS", 404, "")
 
-      val submissionService = new SubmissionService(payeRegistrationConnector, keystoreConnector, incorpInfoConnector)
+      val submissionService = new SubmissionService(payeRegistrationConnector, sessionCacheService, incorpInfoConnector)
 
       def getResponse = submissionService.submitRegistration(currentProfile(regId))
 
@@ -136,7 +136,7 @@ class SubmissionServiceISpec extends IntegrationSpecBase with CachingStub with S
 
       stubPut(s"/paye-registration/$regId/submit-registration", 400, "")
 
-      val submissionService = new SubmissionService(payeRegistrationConnector, keystoreConnector, incorpInfoConnector)
+      val submissionService = new SubmissionService(payeRegistrationConnector, sessionCacheService, incorpInfoConnector)
 
       def getResponse = submissionService.submitRegistration(currentProfile(regId))
 

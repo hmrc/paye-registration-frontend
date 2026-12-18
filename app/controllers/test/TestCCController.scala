@@ -18,11 +18,11 @@ package controllers.test
 
 import config.AppConfig
 import connectors.test.TestBusinessRegConnector
-import connectors.{IncorporationInformationConnector, KeystoreConnector, PAYERegistrationConnector}
+import connectors.{IncorporationInformationConnector, PAYERegistrationConnector}
 import controllers.{AuthRedirectUrls, PayeBaseController}
 import forms.test.TestCCUpdateForm
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
-import services.{CompanyDetailsService, IncorporationInformationService, PAYERegistrationService}
+import services.{CompanyDetailsService, IncorporationInformationService, PAYERegistrationService, SessionCacheService}
 import uk.gov.hmrc.auth.core.AuthConnector
 import views.html.pages.test.updateCCPage
 
@@ -31,7 +31,7 @@ import scala.concurrent.{ExecutionContext, Future}
 
 @Singleton
 class TestCCController @Inject()(val testBusRegConnector: TestBusinessRegConnector,
-                                 val keystoreConnector: KeystoreConnector,
+                                 val sessionCacheService: SessionCacheService,
                                  val authConnector: AuthConnector,
                                  val companyDetailsService: CompanyDetailsService,
                                  val incorpInfoService: IncorporationInformationService,

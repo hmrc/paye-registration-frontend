@@ -19,9 +19,7 @@ package services
 import config.AppConfig
 import connectors._
 import enums.{CacheKeys, IncorporationStatus, PAYEStatus}
-import models.api.SessionMap
 import models.external.CurrentProfile
-import play.api.libs.json.Json
 import play.api.mvc.Request
 import uk.gov.hmrc.http.HeaderCarrier
 import utils.{Logging, RegistrationAllowlist}
@@ -31,7 +29,7 @@ import scala.concurrent.{ExecutionContext, Future}
 
 class CurrentProfileService @Inject()(val businessRegistrationConnector: BusinessRegistrationConnector,
                                           val payeRegistrationConnector: PAYERegistrationConnector,
-                                          val keystoreConnector: KeystoreConnector,
+                                          val sessionCacheService: SessionCacheService,
                                           val companyRegistrationConnector: CompanyRegistrationConnector,
                                           val incorporationInformationConnector: IncorporationInformationConnector
                                          )(implicit val appConfig: AppConfig, implicit val ec: ExecutionContext) extends RegistrationAllowlist with Logging {
@@ -47,23 +45,11 @@ class CurrentProfileService @Inject()(val businessRegistrationConnector: Busines
       submitted = regSubmitted(oRegStatus)
       incorpStatus <- incorporationInformationConnector.setupSubscription(companyProfile.transactionId, businessProfile.registrationID)
       currentProfile = CurrentProfile(businessProfile.registrationID, companyProfile, businessProfile.language, submitted, incorpStatus)
-      _ <- keystoreConnector.cache[CurrentProfile](CacheKeys.CurrentProfile.toString, businessProfile.registrationID, companyProfile.transactionId, currentProfile)
+      _ <- sessionCacheService.save[CurrentProfile](CacheKeys.CurrentProfile.toString, currentProfile)
     } yield {
       currentProfile
     }
   }
-
-  private def updateSessionMap(sessionMap: Option[SessionMap], status: IncorporationStatus.Value): Option[SessionMap] = sessionMap.map {
-    session =>
-      val updatedCp = session.getEntry[CurrentProfile](CacheKeys.CurrentProfile.toString).map(_.copy(incorpStatus = Some(status)))
-      session.copy(data = Map(CacheKeys.CurrentProfile.toString -> Json.toJson(updatedCp)))
-  }
-
-  def updateCurrentProfileWithIncorpStatus(txId: String, status: IncorporationStatus.Value)(implicit hc: HeaderCarrier, request: Request[_]): Future[Option[String]] = for {
-    updatedSessionMap <- keystoreConnector.fetchByTransactionId(txId).map(updateSessionMap(_, status))
-    _ = updatedSessionMap.map(sessionMap => keystoreConnector.cacheSessionMap(sessionMap))
-    regId = updatedSessionMap.flatMap(_.getEntry[CurrentProfile](CacheKeys.CurrentProfile.toString).map(_.registrationID))
-  } yield regId
 
   private[services] def regSubmitted(oRegStatus: Option[PAYEStatus.Value]): Boolean = {
     oRegStatus.exists {
@@ -71,4 +57,17 @@ class CurrentProfileService @Inject()(val businessRegistrationConnector: Busines
       case _ => true
     }
   }
+
+  def updateCurrentProfileWithIncorpStatus(txId: String, status: IncorporationStatus.Value)(implicit hc: HeaderCarrier, request: Request[_]): Future[Option[String]] =
+    for {
+      currentProfile <- sessionCacheService.get[CurrentProfile](CacheKeys.CurrentProfile.toString)
+      result <- currentProfile match {
+        case Some(profile) =>
+          val updatedProfile = profile.copy(incorpStatus = Some(status))
+          sessionCacheService.save[CurrentProfile](CacheKeys.CurrentProfile.toString, updatedProfile)
+            .map(_ => Some(updatedProfile.registrationID))
+        case None =>
+          Future.successful(None)
+      }
+    } yield result
 }

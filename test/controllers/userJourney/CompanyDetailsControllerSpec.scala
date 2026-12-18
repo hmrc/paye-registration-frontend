@@ -52,7 +52,7 @@ class CompanyDetailsControllerSpec extends PayeComponentSpec with PayeFakedApp {
 
   class Setup {
     val controller = new CompanyDetailsController(
-      mockKeystoreConnector,
+      mockSessionCacheService,
       mockCompanyDetailsService,
       mockIncorpInfoService,
       mockAuthConnector,

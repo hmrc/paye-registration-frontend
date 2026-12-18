@@ -28,7 +28,7 @@ import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 
 class SubmissionService @Inject()(val payeRegistrationConnector: PAYERegistrationConnector,
-                                      val keystoreConnector: KeystoreConnector,
+                                      val sessionCacheService: SessionCacheService,
                                       val iiConnector: IncorporationInformationConnector
                                      )(implicit val appConfig: AppConfig, implicit val ec: ExecutionContext) extends RegistrationAllowlist {
 
@@ -38,8 +38,8 @@ class SubmissionService @Inject()(val payeRegistrationConnector: PAYERegistratio
         case status@(Success | Cancelled) =>
           val cp: CurrentProfile = if (status == Success) profile.copy(payeRegistrationSubmitted = true) else profile.copy(incorpStatus = Some(IncorporationStatus.rejected))
 
-          keystoreConnector.cache[CurrentProfile](CacheKeys.CurrentProfile.toString, profile.registrationID, profile.companyTaxRegistration.transactionId, cp).flatMap {
-            sessionMap => iiConnector.cancelSubscription(sessionMap.transactionId, sessionMap.registrationId).map { _ => status }
+          sessionCacheService.save[CurrentProfile](CacheKeys.CurrentProfile.toString, cp).flatMap {
+            currentProfile => iiConnector.cancelSubscription(currentProfile.companyTaxRegistration.transactionId, currentProfile.registrationID).map { _ => status }
           }
         case other => Future.successful(other)
       }

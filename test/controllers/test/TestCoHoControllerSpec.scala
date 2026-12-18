@@ -16,13 +16,14 @@
 
 package controllers.test
 
-import connectors.KeystoreConnector
 import helpers.auth.AuthHelpers
 import helpers.{PayeComponentSpec, PayeFakedApp}
+import mock.SessionCacheServiceMock
 import models.external.BusinessProfile
 import org.mockito.ArgumentMatchers
 import org.mockito.Mockito.when
 import play.api.mvc.MessagesControllerComponents
+import services.SessionCacheService
 import uk.gov.hmrc.auth.core.AuthConnector
 import uk.gov.hmrc.http.{HeaderCarrier, HttpResponse}
 import views.html.pages.test.coHoCompanyDetailsSetup
@@ -32,19 +33,17 @@ import scala.concurrent.Future
 
 class TestCoHoControllerSpec extends PayeComponentSpec with PayeFakedApp {
 
-  val testHttpResponse = HttpResponse(status = OK, body = "")
+  val testHttpResponse: HttpResponse = HttpResponse(status = OK, body = "")
 
-  class Setup extends CodeMocks with AuthHelpers {
-    override val authConnector: AuthConnector = mockAuthConnector
-    override val keystoreConnector: KeystoreConnector = mockKeystoreConnector
-
+  class Setup extends CodeMocks with SessionCacheServiceMock with AuthHelpers {
     lazy val mockMcc: MessagesControllerComponents = app.injector.instanceOf[MessagesControllerComponents]
     lazy val mockView: coHoCompanyDetailsSetup = app.injector.instanceOf[coHoCompanyDetailsSetup]
-
+    override val authConnector: AuthConnector = mockAuthConnector
+    override val sessionCacheService: SessionCacheService = mockSessionCacheService
     val controller = new TestCoHoController(
       mockTestIncorpInfoConnector,
       mockIncorpInfoService,
-      mockKeystoreConnector,
+      mockSessionCacheService,
       mockBusinessRegistrationConnector,
       mockAuthConnector,
       mockCompanyDetailsService,
@@ -84,7 +83,7 @@ class TestCoHoControllerSpec extends PayeComponentSpec with PayeFakedApp {
           "sicCodes[4]" -> "",
           "descriptions[4]" -> ""
         )
-        mockFetchCurrentProfile()
+        mockSessionCacheGet("12345", Fixtures.someProfileFor("12345"))
 
         mockBusinessRegFetch(Future.successful(BusinessProfile(registrationID = "1", language = "EN")))
 
@@ -102,7 +101,7 @@ class TestCoHoControllerSpec extends PayeComponentSpec with PayeFakedApp {
       "the form values are invalid" in new Setup {
         val request = fakeRequest("POST").withFormUrlEncodedBody("invalidKey" -> "invalidValue")
 
-        mockFetchCurrentProfile()
+        mockSessionCacheGet("12345", Fixtures.someProfileFor("12345"))
 
         submitAuthorised(controller.submitCoHoCompanyDetailsSetup, request) {
           result =>

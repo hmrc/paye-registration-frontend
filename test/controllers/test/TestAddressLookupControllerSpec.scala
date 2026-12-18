@@ -34,7 +34,7 @@ class TestAddressLookupControllerSpec extends PayeComponentSpec with PayeFakedAp
   class Setup {
     val controller: TestAddressLookupController = new TestAddressLookupController(
       companyDetailsService = mockCompanyDetailsService,
-      keystoreConnector = mockKeystoreConnector,
+      sessionCacheService = mockSessionCacheService,
       payeContactService = mockPAYEContactService,
       authConnector = mockAuthConnector,
       incorpInfoService = mockIncorpInfoService,

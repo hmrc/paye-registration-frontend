@@ -22,21 +22,21 @@ import connectors.test.TestBusinessRegConnector
 import controllers.{AuthRedirectUrls, PayeBaseController}
 import models.external.BusinessProfile
 import play.api.mvc.{AnyContent, MessagesControllerComponents, Request}
-import services.{CompanyDetailsService, IncorporationInformationService, PAYERegistrationService}
+import services.{CompanyDetailsService, IncorporationInformationService, PAYERegistrationService, SessionCacheService}
 import uk.gov.hmrc.auth.core.AuthConnector
 
 import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 
-class BusinessProfileController @Inject()(val keystoreConnector: KeystoreConnector,
-                                              val businessRegConnector: BusinessRegistrationConnector,
-                                              val authConnector: AuthConnector,
-                                              val companyDetailsService: CompanyDetailsService,
-                                              val incorpInfoService: IncorporationInformationService,
-                                              val testBusinessRegConnector: TestBusinessRegConnector,
-                                              val incorporationInformationConnector: IncorporationInformationConnector,
-                                              val payeRegistrationService: PAYERegistrationService,
-                                              mcc: MessagesControllerComponents
+class BusinessProfileController @Inject()(val sessionCacheService: SessionCacheService,
+                                          val businessRegConnector: BusinessRegistrationConnector,
+                                          val authConnector: AuthConnector,
+                                          val companyDetailsService: CompanyDetailsService,
+                                          val incorpInfoService: IncorporationInformationService,
+                                          val testBusinessRegConnector: TestBusinessRegConnector,
+                                          val incorporationInformationConnector: IncorporationInformationConnector,
+                                          val payeRegistrationService: PAYERegistrationService,
+                                          mcc: MessagesControllerComponents
                                              )(val appConfig: AppConfig, implicit val ec: ExecutionContext) extends PayeBaseController(mcc) with AuthRedirectUrls {
 
   def businessProfileSetup = isAuthorised { implicit request =>

@@ -79,7 +79,7 @@ class CurrentProfileServiceISpec extends IntegrationSpecBase with CachingStub wi
     .build()
 
   lazy val businessRegistrationConnector = app.injector.instanceOf[BusinessRegistrationConnector]
-  lazy val keystoreConnector = app.injector.instanceOf[KeystoreConnector]
+  lazy val sessionCacheService: SessionCacheService = app.injector.instanceOf[SessionCacheService]
   lazy val companyRegistrationConnector = app.injector.instanceOf[CompanyRegistrationConnector]
   lazy val payeRegistrationConnector = app.injector.instanceOf[PAYERegistrationConnector]
   lazy val incorpInfoConnector = app.injector.instanceOf[IncorporationInformationConnector]
@@ -106,7 +106,7 @@ class CurrentProfileServiceISpec extends IntegrationSpecBase with CachingStub wi
       stubGet(s"/paye-registration/$regIdAllowlisted/status", 200, backendStatus("draft"))
       stubPost(s"/incorporation-information/subscribe/fakeTxId-$regIdAllowlisted/regime/paye-fe/subscriber/SCRS", 202, "")
 
-      val currentProfileService = new CurrentProfileService(businessRegistrationConnector, payeRegistrationConnector, keystoreConnector, companyRegistrationConnector, incorpInfoConnector)
+      val currentProfileService = new CurrentProfileService(businessRegistrationConnector, payeRegistrationConnector, sessionCacheService, companyRegistrationConnector, incorpInfoConnector)
 
       def getResponse = currentProfileService.fetchAndStoreCurrentProfile
 
@@ -141,7 +141,7 @@ class CurrentProfileServiceISpec extends IntegrationSpecBase with CachingStub wi
       stubGet(s"/paye-registration/$regId/status", 404, "")
       stubPost(s"/incorporation-information/subscribe/$txId/regime/paye-fe/subscriber/SCRS", 202, "")
 
-      val currentProfileService = new CurrentProfileService(businessRegistrationConnector, payeRegistrationConnector, keystoreConnector, companyRegistrationConnector, incorpInfoConnector)
+      val currentProfileService = new CurrentProfileService(businessRegistrationConnector, payeRegistrationConnector, sessionCacheService, companyRegistrationConnector, incorpInfoConnector)
 
       def getResponse = currentProfileService.fetchAndStoreCurrentProfile
 
@@ -186,7 +186,7 @@ class CurrentProfileServiceISpec extends IntegrationSpecBase with CachingStub wi
         stubGet(s"/paye-registration/$regId/status", 200, backendStatus("submitted"))
         stubPost(s"/incorporation-information/subscribe/$txId/regime/paye-fe/subscriber/SCRS", 202, "")
 
-        val currentProfileService = new CurrentProfileService(businessRegistrationConnector, payeRegistrationConnector, keystoreConnector, companyRegistrationConnector, incorpInfoConnector)
+        val currentProfileService = new CurrentProfileService(businessRegistrationConnector, payeRegistrationConnector, sessionCacheService, companyRegistrationConnector, incorpInfoConnector)
 
         def getResponse = currentProfileService.fetchAndStoreCurrentProfile
 
@@ -241,7 +241,7 @@ class CurrentProfileServiceISpec extends IntegrationSpecBase with CachingStub wi
         stubGet(s"/paye-registration/$regId/status", 200, backendStatus("submitted"))
         stubPost(s"/incorporation-information/subscribe/$txId/regime/paye-fe/subscriber/SCRS", 200, iiSubscriptionRes)
 
-        val currentProfileService = new CurrentProfileService(businessRegistrationConnector, payeRegistrationConnector, keystoreConnector, companyRegistrationConnector, incorpInfoConnector)
+        val currentProfileService = new CurrentProfileService(businessRegistrationConnector, payeRegistrationConnector, sessionCacheService, companyRegistrationConnector, incorpInfoConnector)
 
         def getResponse = currentProfileService.fetchAndStoreCurrentProfile
 

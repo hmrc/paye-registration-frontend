@@ -33,7 +33,7 @@ class RegistrationControllerSpec extends PayeComponentSpec with PayeFakedApp {
 
   trait Setup {
     val controller = new RegistrationController(
-      mockKeystoreConnector,
+      mockSessionCacheService,
       mockPayeRegistrationConnector,
       mockAuthConnector,
       mockCompanyDetailsService,

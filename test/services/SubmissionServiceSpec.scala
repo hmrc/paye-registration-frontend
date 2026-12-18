@@ -37,7 +37,7 @@ class SubmissionServiceSpec extends PayeComponentSpec with PayeFakedApp {
   class Setup extends CodeMocks {
     val service: SubmissionService = new SubmissionService(
       payeRegistrationConnector = mockPAYERegConnector,
-      keystoreConnector = mockKeystoreConnector,
+      sessionCacheService = mockSessionCacheService,
       iiConnector = mockIncorpInfoConnector
     ) {
       override implicit val appConfig: AppConfig = injAppConfig
@@ -68,8 +68,8 @@ class SubmissionServiceSpec extends PayeComponentSpec with PayeFakedApp {
 
       val cp: CurrentProfile = currentProfile(regId).copy(payeRegistrationSubmitted = true)
 
-      when(mockKeystoreConnector.cache(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.eq(cp))(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(SessionMap("testSessionId", regId, "40-123456", Map.empty[String, JsValue])))
+      when(mockSessionCacheService.save[CurrentProfile](ArgumentMatchers.any(), ArgumentMatchers.eq(cp))(ArgumentMatchers.any(), ArgumentMatchers.any()))
+        .thenReturn(Future.successful(cp))
 
       await(service.submitRegistration(currentProfile(regId))) mustBe Success
     }
@@ -83,8 +83,8 @@ class SubmissionServiceSpec extends PayeComponentSpec with PayeFakedApp {
 
       val cp: CurrentProfile = currentProfile(regId).copy(incorpStatus = Some(IncorporationStatus.rejected))
 
-      when(mockKeystoreConnector.cache(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.eq(cp))(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(SessionMap("testSessionId", regId, "40-123456", Map.empty[String, JsValue])))
+      when(mockSessionCacheService.save[CurrentProfile](ArgumentMatchers.any(), ArgumentMatchers.eq(cp))(ArgumentMatchers.any(), ArgumentMatchers.any()))
+        .thenReturn(Future.successful(cp))
 
       await(service.submitRegistration(currentProfile(regId))) mustBe Cancelled
     }

@@ -17,10 +17,10 @@
 package controllers.test
 
 import config.AppConfig
-import connectors.{BusinessRegistrationConnector, IncorporationInformationConnector, KeystoreConnector}
+import connectors.{BusinessRegistrationConnector, IncorporationInformationConnector}
 import controllers.{AuthRedirectUrls, PayeBaseController}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents, Request}
-import services.{CompanyDetailsService, DataCacheService, IncorporationInformationService, PAYERegistrationService}
+import services._
 import uk.gov.hmrc.auth.core.AuthConnector
 
 import javax.inject.Inject
@@ -29,7 +29,7 @@ import scala.concurrent.{ExecutionContext, Future}
 class TestCacheController @Inject()(val businessRegConnector: BusinessRegistrationConnector,
                                         val dataCacheService: DataCacheService,
                                         val authConnector: AuthConnector,
-                                        val keystoreConnector: KeystoreConnector,
+                                        val sessionCacheService: SessionCacheService,
                                         val companyDetailsService: CompanyDetailsService,
                                         val incorpInfoService: IncorporationInformationService,
                                         val incorporationInformationConnector: IncorporationInformationConnector,
