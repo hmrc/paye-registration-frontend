@@ -16,7 +16,7 @@
 
 package filters
 
-import itutil.{CachingStub, IntegrationSpecBase, LoginStub, WiremockHelper}
+import itutil.{CachingStub, IntegrationSpecBase, LoginStub, SessionStub, WiremockHelper}
 import org.jsoup.Jsoup
 import org.scalatest.BeforeAndAfterEach
 import play.api.Application
@@ -27,6 +27,7 @@ import play.api.libs.crypto.DefaultCookieSigner
 class PAYESessionIDFilterISpec extends IntegrationSpecBase
   with LoginStub
   with CachingStub
+  with SessionStub
   with BeforeAndAfterEach
   with WiremockHelper {
 
@@ -42,9 +43,6 @@ class PAYESessionIDFilterISpec extends IntegrationSpecBase
     "microservice.services.cachable.session-cache.host" -> s"$mockHost",
     "microservice.services.cachable.session-cache.port" -> s"$mockPort",
     "microservice.services.cachable.session-cache.domain" -> "keystore",
-    "microservice.services.cachable.short-lived-cache.host" -> s"$mockHost",
-    "microservice.services.cachable.short-lived-cache.port" -> s"$mockPort",
-    "microservice.services.cachable.short-lived-cache.domain" -> "save4later",
     "microservice.services.auth.host" -> s"$mockHost",
     "microservice.services.auth.port" -> s"$mockPort",
     "microservice.services.paye-registration.host" -> s"$mockHost",
@@ -73,7 +71,7 @@ class PAYESessionIDFilterISpec extends IntegrationSpecBase
       "sessionId is invalid" in {
         setupSimpleAuthMocks()
         stubSuccessfulLogin()
-        stubSessionCacheMetadata(SessionId, regId)
+        cacheCustomerProfile(regId)
 
         stubGet(s"/paye-registration/$regId/company-details", 404, "")
         stubGet(s"/paye-registration/$regId/contact-correspond-paye", 404, "")
@@ -105,7 +103,7 @@ class PAYESessionIDFilterISpec extends IntegrationSpecBase
       "sessionId is Valid" in {
         setupSimpleAuthMocks()
         stubSuccessfulLogin()
-        stubSessionCacheMetadata(SessionId, regId)
+        cacheCustomerProfile(regId)
 
         stubGet(s"/paye-registration/$regId/company-details", 404, "")
         stubGet(s"/paye-registration/$regId/contact-correspond-paye", 404, "")

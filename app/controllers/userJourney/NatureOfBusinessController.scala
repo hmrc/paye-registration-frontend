@@ -17,7 +17,7 @@
 package controllers.userJourney
 
 import config.AppConfig
-import connectors.{IncorporationInformationConnector, KeystoreConnector}
+import connectors.IncorporationInformationConnector
 import controllers.{AuthRedirectUrls, PayeBaseController}
 import enums.DownstreamOutcome
 import forms.natureOfBuinessDetails.NatureOfBusinessForm
@@ -32,8 +32,7 @@ import scala.concurrent.{ExecutionContext, Future}
 
 @Singleton
 class NatureOfBusinessController @Inject()(val natureOfBusinessService: NatureOfBusinessService,
-                                           val keystoreConnector: KeystoreConnector,
-                                           val s4LService: S4LService,
+                                           val sessionCacheService: SessionCacheService,
                                            val companyDetailsService: CompanyDetailsService,
                                            val incorpInfoService: IncorporationInformationService,
                                            val authConnector: AuthConnector,

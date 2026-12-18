@@ -17,19 +17,19 @@
 package controllers.test
 
 import config.AppConfig
-import connectors.{BusinessRegistrationConnector, IncorporationInformationConnector, KeystoreConnector}
+import connectors.{BusinessRegistrationConnector, IncorporationInformationConnector}
 import controllers.{AuthRedirectUrls, PayeBaseController}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents, Request}
-import services.{CompanyDetailsService, IncorporationInformationService, PAYERegistrationService, S4LService}
+import services._
 import uk.gov.hmrc.auth.core.AuthConnector
 
 import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 
 class TestCacheController @Inject()(val businessRegConnector: BusinessRegistrationConnector,
-                                        val s4LService: S4LService,
+                                        val dataCacheService: DataCacheService,
                                         val authConnector: AuthConnector,
-                                        val keystoreConnector: KeystoreConnector,
+                                        val sessionCacheService: SessionCacheService,
                                         val companyDetailsService: CompanyDetailsService,
                                         val incorpInfoService: IncorporationInformationService,
                                         val incorporationInformationConnector: IncorporationInformationConnector,
@@ -45,6 +45,6 @@ class TestCacheController @Inject()(val businessRegConnector: BusinessRegistrati
   }
 
   protected[controllers] def doTearDownS4L(regId: String)(implicit request: Request[AnyContent]): Future[String] = {
-    s4LService.clear(regId: String) map (_ => "Save4Later cleared")
+    dataCacheService.clearCache(regId: String) map (_ => "DataCache cleared")
   }
 }

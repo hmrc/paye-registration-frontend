@@ -17,12 +17,12 @@
 package services
 
 import config.AppConfig
-import enums.{IncorporationStatus, PAYEStatus}
+import enums.{CacheKeys, IncorporationStatus, PAYEStatus}
 import helpers.{PayeComponentSpec, PayeFakedApp}
 import models.api.SessionMap
 import models.external.{BusinessProfile, CompanyRegistrationProfile, CurrentProfile}
 import org.mockito.ArgumentMatchers
-import org.mockito.Mockito.when
+import org.mockito.Mockito.{verify, when}
 import play.api.libs.json.{JsValue, Json}
 import play.api.mvc.AnyContentAsEmpty
 import play.api.test.FakeRequest
@@ -36,7 +36,7 @@ class CurrentProfileServiceSpec extends PayeComponentSpec with PayeFakedApp {
     val service: CurrentProfileService = new CurrentProfileService(
       businessRegistrationConnector = mockBusinessRegistrationConnector,
       payeRegistrationConnector = mockPAYERegConnector,
-      keystoreConnector = mockKeystoreConnector,
+      sessionCacheService = mockSessionCacheService,
       companyRegistrationConnector = mockCompRegConnector,
       incorporationInformationConnector = mockIncorpInfoConnector
     ) {
@@ -67,14 +67,17 @@ class CurrentProfileServiceSpec extends PayeComponentSpec with PayeFakedApp {
       when(mockCompRegConnector.getCompanyRegistrationDetails(ArgumentMatchers.anyString())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(validCompanyProfile))
 
-      when(mockKeystoreConnector.cache(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(SessionMap("", "", "", Map.empty[String, JsValue])))
-
       when(mockIncorpInfoConnector.setupSubscription(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(Some(IncorporationStatus.accepted)))
 
       when(mockPAYERegConnector.getStatus(ArgumentMatchers.contains(validBusinessProfile.registrationID))(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any()))
         .thenReturn(Future.successful(Some(PAYEStatus.draft)))
+
+      val cp: CurrentProfile = CurrentProfile(validBusinessProfile.registrationID, validCompanyProfile,
+        validBusinessProfile.language, payeRegistrationSubmitted = false, Some(IncorporationStatus.accepted))
+
+      when(mockSessionCacheService.save[CurrentProfile](ArgumentMatchers.any(), ArgumentMatchers.eq(cp))(ArgumentMatchers.any(), ArgumentMatchers.any()))
+        .thenReturn(Future.successful(cp))
 
       await(service.fetchAndStoreCurrentProfile) mustBe validCurrentProfile
     }
@@ -86,14 +89,17 @@ class CurrentProfileServiceSpec extends PayeComponentSpec with PayeFakedApp {
       when(mockCompRegConnector.getCompanyRegistrationDetails(ArgumentMatchers.anyString())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(validCompanyProfile))
 
-      when(mockKeystoreConnector.cache(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(SessionMap("", "", "", Map.empty[String, JsValue])))
-
       when(mockIncorpInfoConnector.setupSubscription(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(None))
 
       when(mockPAYERegConnector.getStatus(ArgumentMatchers.contains(validBusinessProfile.registrationID))(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any()))
         .thenReturn(Future.successful(Some(PAYEStatus.draft)))
+
+      val cp: CurrentProfile = CurrentProfile(validBusinessProfile.registrationID, validCompanyProfile,
+        validBusinessProfile.language, payeRegistrationSubmitted = false, None)
+
+      when(mockSessionCacheService.save[CurrentProfile](ArgumentMatchers.any(), ArgumentMatchers.eq(cp))(ArgumentMatchers.any(), ArgumentMatchers.any()))
+        .thenReturn(Future.successful(cp))
 
       await(service.fetchAndStoreCurrentProfile) mustBe validCurrentProfile.copy(incorpStatus = None)
     }
@@ -142,26 +148,52 @@ class CurrentProfileServiceSpec extends PayeComponentSpec with PayeFakedApp {
     }
   }
 
-  "updateCurrentProfileWithIncorpStatus" should {
-    "return some regId" in new Setup {
 
-      val testSessionMap: SessionMap = SessionMap(
-        sessionId = "testSessionId",
-        registrationId = validCurrentProfile.registrationID,
-        transactionId = validCurrentProfile.companyTaxRegistration.transactionId,
-        data = Map(
-          "CurrentProfile" -> Json.toJson(validCurrentProfile)
+  "updateCurrentProfileWithIncorpStatus" should {
+
+    "update the incorporation status and return registration ID when CurrentProfile exists" in new Setup {
+      val cp: CurrentProfile = CurrentProfile(validBusinessProfile.registrationID, validCompanyProfile,
+        validBusinessProfile.language, payeRegistrationSubmitted = false, Some(IncorporationStatus.accepted))
+
+      when(mockSessionCacheService.get[CurrentProfile](ArgumentMatchers.eq(CacheKeys.CurrentProfile.toString))(ArgumentMatchers.any(), ArgumentMatchers.any()))
+        .thenReturn(Future.successful(Some(cp)))
+
+      when(mockSessionCacheService.save[CurrentProfile](ArgumentMatchers.any(),
+        ArgumentMatchers.eq(cp.copy(incorpStatus = Some(IncorporationStatus.rejected))))(ArgumentMatchers.any(), ArgumentMatchers.any()))
+        .thenReturn(Future.successful(cp))
+
+      val result: Option[String] =
+        await(
+          service.updateCurrentProfileWithIncorpStatus(
+            txId = "testTxId",
+            status = IncorporationStatus.rejected
+          )
+        )
+
+      result mustBe Some(validCurrentProfile.registrationID)
+
+      verify(mockSessionCacheService).save[CurrentProfile](
+        CacheKeys.CurrentProfile.toString,
+        validCurrentProfile.copy(
+          incorpStatus = Some(IncorporationStatus.rejected)
         )
       )
+    }
 
-      when(mockKeystoreConnector.fetchByTransactionId(ArgumentMatchers.any()))
-        .thenReturn(Future(Some(testSessionMap)))
+    "return None when CurrentProfile does not exist" in new Setup {
 
-      when(mockKeystoreConnector.cacheSessionMap(ArgumentMatchers.any())(ArgumentMatchers.any()))
-        .thenReturn(Future(testSessionMap))
+      when(mockSessionCacheService.get[CurrentProfile](ArgumentMatchers.eq(CacheKeys.CurrentProfile.toString))(ArgumentMatchers.any(), ArgumentMatchers.any()))
+        .thenReturn(Future.successful(None))
 
-      val result: Option[String] = await(service.updateCurrentProfileWithIncorpStatus(txId = "testTxId", status = IncorporationStatus.rejected))
-      result mustBe Some(validCurrentProfile.registrationID)
+      val result: Option[String] =
+        await(
+          service.updateCurrentProfileWithIncorpStatus(
+            txId = "testTxId",
+            status = IncorporationStatus.rejected
+          )
+        )
+
+      result mustBe None
     }
   }
 }

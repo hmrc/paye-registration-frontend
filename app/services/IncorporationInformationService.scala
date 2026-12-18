@@ -27,7 +27,7 @@ import java.time.LocalDate
 import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 
-class IncorporationInformationService @Inject()(val keystoreConnector: KeystoreConnector,
+class IncorporationInformationService @Inject()(val sessionCacheService: SessionCacheService,
                                                     val incorpInfoConnector: IncorporationInformationConnector)(implicit val ec: ExecutionContext) {
 
   def getCompanyDetails(regId: String, txId: String)(implicit hc: HeaderCarrier, request: Request[_]): Future[CoHoCompanyDetailsModel] = {

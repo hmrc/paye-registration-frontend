@@ -16,12 +16,12 @@
 
 package helpers.auth
 
-import connectors.KeystoreConnector
 import models.external.CurrentProfile
 import org.mockito.ArgumentMatchers
 import org.mockito.Mockito.when
 import play.api.mvc._
 import play.api.test.FakeRequest
+import services.SessionCacheService
 import uk.gov.hmrc.auth.core.AffinityGroup.{Individual, Organisation}
 import uk.gov.hmrc.auth.core._
 import uk.gov.hmrc.auth.core.retrieve.{Credentials, EmptyRetrieval, ~}
@@ -31,7 +31,7 @@ import scala.concurrent.Future
 
 trait AuthHelpers {
   val authConnector: AuthConnector
-  val keystoreConnector: KeystoreConnector
+  val sessionCacheService: SessionCacheService
 
   def showAuthorised(action: Action[AnyContent], request: Request[AnyContent])(test: Future[Result] => Any): Any = {
     when(authConnector.authorise[Unit](ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
@@ -86,7 +86,7 @@ trait AuthHelpers {
     when(authConnector.authorise[Unit](ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
       .thenReturn(Future.successful(()))
 
-    when(keystoreConnector.fetchAndGet[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+    when(sessionCacheService.get[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
       .thenReturn(Future(currentProfile))
 
     test(action(request))
@@ -96,7 +96,7 @@ trait AuthHelpers {
     when(authConnector.authorise[Unit](ArgumentMatchers.eq(ConfidenceLevel.L50), ArgumentMatchers.eq(EmptyRetrieval))(ArgumentMatchers.any(), ArgumentMatchers.any()))
       .thenReturn(Future.successful(()))
 
-    when(keystoreConnector.fetchAndGet[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+    when(sessionCacheService.get[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
       .thenReturn(Future(currentProfile))
 
     test(action(request))
@@ -106,7 +106,7 @@ trait AuthHelpers {
     when(authConnector.authorise[Unit](ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
       .thenReturn(Future.successful(()))
 
-    when(keystoreConnector.fetchAndGet[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+    when(sessionCacheService.get[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
       .thenReturn(Future(currentProfile))
 
     test(action(request))
@@ -117,7 +117,7 @@ trait AuthHelpers {
     when(authConnector.authorise[~[Option[String], Option[Credentials]]](ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
       .thenReturn(Future(new ~(Some("testId"), Some(Credentials("testProviderId", "testProvideType")))))
 
-    when(keystoreConnector.fetchAndGet[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+    when(sessionCacheService.get[CurrentProfile](ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
       .thenReturn(Future(currentProfile))
 
     test(action(request))

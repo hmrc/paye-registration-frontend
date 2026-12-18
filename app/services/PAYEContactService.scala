@@ -31,7 +31,7 @@ import scala.concurrent.{ExecutionContext, Future}
 
 @Singleton
 class PAYEContactService @Inject()(val payeRegConnector: PAYERegistrationConnector,
-                                   val s4LService: S4LService,
+                                   val dataCacheService: DataCacheService,
                                    val companyDetailsService: CompanyDetailsService,
                                    val prepopService: PrepopulationService,
                                    val auditService: AuditService)(implicit val ec: ExecutionContext) extends Logging {
@@ -47,7 +47,7 @@ class PAYEContactService @Inject()(val payeRegConnector: PAYERegistrationConnect
   }
 
   private def saveToS4L(regId: String, viewData: PAYEContactView)(implicit hc: HeaderCarrier, request: Request[_]): Future[PAYEContactView] = {
-    s4LService.saveForm[PAYEContactView](CacheKeys.PAYEContact.toString, viewData, regId).map(_ => viewData)
+    dataCacheService.saveForm[PAYEContactView](regId, CacheKeys.PAYEContact.toString, viewData).map(_ => viewData)
   }
 
   def getCorrespondenceAddresses(correspondenceAddress: Option[Address], companyDetails: CompanyDetailsView): Map[String, Address] = {
@@ -66,7 +66,7 @@ class PAYEContactService @Inject()(val payeRegConnector: PAYERegistrationConnect
   }
 
   def getPAYEContact(regId: String)(implicit hc: HeaderCarrier, request: Request[_]): Future[PAYEContactView] = {
-    s4LService.fetchAndGet[PAYEContactView](CacheKeys.PAYEContact.toString, regId) flatMap {
+    dataCacheService.fetchForm[PAYEContactView](regId, CacheKeys.PAYEContact.toString) flatMap {
       case Some(contactDetails) => Future.successful(contactDetails)
       case None => getPAYEContactView(regId)
     }
@@ -81,7 +81,7 @@ class PAYEContactService @Inject()(val payeRegConnector: PAYERegistrationConnect
           case None => Future.successful(PAYEContactView(None, None))
         }
       }
-      _ <- s4LService.saveForm[PAYEContactView](CacheKeys.PAYEContact.toString, view, regId)
+      _ <- dataCacheService.saveForm[PAYEContactView](regId, CacheKeys.PAYEContact.toString, view)
     } yield view
   }
 
@@ -92,7 +92,7 @@ class PAYEContactService @Inject()(val payeRegConnector: PAYERegistrationConnect
       completeAPI =>
         for {
           details <- payeRegConnector.upsertPAYEContact(regId, completeAPI)
-          clearData <- s4LService.clear(regId)
+          clearData <- dataCacheService.clearCache(regId)
         } yield DownstreamOutcome.Success
     )
   }

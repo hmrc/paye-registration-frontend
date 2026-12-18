@@ -16,7 +16,6 @@
 
 package services
 
-import common.exceptions.DownstreamExceptions
 import connectors._
 import enums.{CacheKeys, DownstreamOutcome, IncorporationStatus, RegistrationDeletion}
 import models.external.CurrentProfile
@@ -29,9 +28,9 @@ import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 
 class PAYERegistrationService @Inject()(val payeRegistrationConnector: PAYERegistrationConnector,
-                                            val keyStoreConnector: KeystoreConnector,
+                                            val sessionCacheService: SessionCacheService,
                                             val currentProfileService: CurrentProfileService,
-                                            val s4LService: S4LService)(implicit val ec: ExecutionContext) extends Logging {
+                                            val dataCacheService: DataCacheService)(implicit val ec: ExecutionContext) extends Logging {
 
   def assertRegistrationFootprint(regId: String, txId: String)(implicit hc: HeaderCarrier, request: Request[_]): Future[DownstreamOutcome.Value] = {
     payeRegistrationConnector.createNewRegistration(regId, txId)
@@ -40,7 +39,7 @@ class PAYERegistrationService @Inject()(val payeRegistrationConnector: PAYERegis
   def deleteRejectedRegistration(regId: String, txId: String)
                                 (implicit hc: HeaderCarrier, request: Request[_]): Future[RegistrationDeletion.Value] = {
     payeRegistrationConnector.deleteRejectedRegistrationDocument(regId, txId) flatMap {
-      case RegistrationDeletion.success | RegistrationDeletion.notfound => keyStoreConnector.remove() map {
+      case RegistrationDeletion.success | RegistrationDeletion.notfound => sessionCacheService.clear() map {
         _ => RegistrationDeletion.success
       }
       case RegistrationDeletion.invalidStatus => Future.successful(RegistrationDeletion.invalidStatus)
@@ -75,7 +74,7 @@ class PAYERegistrationService @Inject()(val payeRegistrationConnector: PAYERegis
   }
 
   private def tearDownUserData(regId: String, txId: String)(implicit hc: HeaderCarrier, request: Request[_]): Future[RegistrationDeletion.Value] = for {
-    _ <- s4LService.clear(regId)
+    _ <- dataCacheService.clearCache(regId)
     response <- payeRegistrationConnector.deleteRegistrationForRejectedIncorp(regId, txId)
   } yield response
 
@@ -84,7 +83,7 @@ class PAYERegistrationService @Inject()(val payeRegistrationConnector: PAYERegis
       if (regId != profile.registrationID) {
         Future.successful(RegistrationDeletion.forbidden)
       } else {
-        s4LService.clear(regId) flatMap { _ =>
+        dataCacheService.clearCache(regId) flatMap { _ =>
           payeRegistrationConnector.deleteCurrentRegistrationInProgress(regId, profile.companyTaxRegistration.transactionId)
         }
       }
@@ -92,7 +91,7 @@ class PAYERegistrationService @Inject()(val payeRegistrationConnector: PAYERegis
   }
 
   private def getCurrentProfile(implicit hc: HeaderCarrier, request: Request[_]): Future[CurrentProfile] = {
-    keyStoreConnector.fetchAndGet[CurrentProfile](CacheKeys.CurrentProfile.toString) flatMap {
+    sessionCacheService.get[CurrentProfile](CacheKeys.CurrentProfile.toString) flatMap {
       case Some(currentProfile) => Future.successful(currentProfile)
       case None => currentProfileService.fetchAndStoreCurrentProfile
     }

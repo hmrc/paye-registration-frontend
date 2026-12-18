@@ -38,8 +38,7 @@ class CompletionCapacityControllerSpec extends PayeComponentSpec with PayeFakedA
   class Setup {
     val testController = new CompletionCapacityController(
       mockCompletionCapacityService,
-      mockKeystoreConnector,
-      mockS4LService,
+      mockSessionCacheService,
       mockCompanyDetailsService,
       mockIncorpInfoService,
       mockAuthConnector,

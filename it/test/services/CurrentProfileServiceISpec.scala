@@ -20,21 +20,25 @@ import com.github.tomakehurst.wiremock.client.WireMock.{aResponse, post, stubFor
 import config.AppConfig
 import connectors._
 import enums.IncorporationStatus
-import itutil.{CachingStub, IntegrationSpecBase, WiremockHelper}
+import itutil.{CachingStub, IntegrationSpecBase, SessionStub, WiremockHelper}
 import models.external.{BusinessProfile, CompanyRegistrationProfile, CurrentProfile}
 import play.api.Application
 import play.api.inject.guice.GuiceApplicationBuilder
+import play.api.libs.crypto.DefaultCookieSigner
 import play.api.libs.json.Json
 import play.api.mvc.AnyContentAsEmpty
 import play.api.test.FakeRequest
 import uk.gov.hmrc.http.{HeaderCarrier, SessionId}
+import uk.gov.hmrc.mongo.cache.DataKey
 
 import scala.concurrent.ExecutionContext
 
-class CurrentProfileServiceISpec extends IntegrationSpecBase with CachingStub {
+class CurrentProfileServiceISpec extends IntegrationSpecBase with CachingStub with SessionStub {
   val mockHost: String = WiremockHelper.wiremockHost
   val mockPort: Int = WiremockHelper.wiremockPort
   val mockUrl: String = s"http://$mockHost:$mockPort"
+
+  lazy val defaultCookieSigner: DefaultCookieSigner = app.injector.instanceOf[DefaultCookieSigner]
 
   implicit val request: FakeRequest[AnyContentAsEmpty.type] = FakeRequest()
 
@@ -75,7 +79,7 @@ class CurrentProfileServiceISpec extends IntegrationSpecBase with CachingStub {
     .build()
 
   lazy val businessRegistrationConnector = app.injector.instanceOf[BusinessRegistrationConnector]
-  lazy val keystoreConnector = app.injector.instanceOf[KeystoreConnector]
+  lazy val sessionCacheService: SessionCacheService = app.injector.instanceOf[SessionCacheService]
   lazy val companyRegistrationConnector = app.injector.instanceOf[CompanyRegistrationConnector]
   lazy val payeRegistrationConnector = app.injector.instanceOf[PAYERegistrationConnector]
   lazy val incorpInfoConnector = app.injector.instanceOf[IncorporationInformationConnector]
@@ -83,7 +87,6 @@ class CurrentProfileServiceISpec extends IntegrationSpecBase with CachingStub {
   override lazy implicit val ec = app.injector.instanceOf[ExecutionContext]
 
   val sessionId = "session-123"
-  implicit val hc = HeaderCarrier(sessionId = Some(SessionId(sessionId)))
 
   "fetchAndStoreCurrentProfile" should {
     "get a default Current Profile when the regId is part of the allow-list" in {
@@ -103,7 +106,7 @@ class CurrentProfileServiceISpec extends IntegrationSpecBase with CachingStub {
       stubGet(s"/paye-registration/$regIdAllowlisted/status", 200, backendStatus("draft"))
       stubPost(s"/incorporation-information/subscribe/fakeTxId-$regIdAllowlisted/regime/paye-fe/subscriber/SCRS", 202, "")
 
-      val currentProfileService = new CurrentProfileService(businessRegistrationConnector, payeRegistrationConnector, keystoreConnector, companyRegistrationConnector, incorpInfoConnector)
+      val currentProfileService = new CurrentProfileService(businessRegistrationConnector, payeRegistrationConnector, sessionCacheService, companyRegistrationConnector, incorpInfoConnector)
 
       def getResponse = currentProfileService.fetchAndStoreCurrentProfile
 
@@ -138,13 +141,12 @@ class CurrentProfileServiceISpec extends IntegrationSpecBase with CachingStub {
       stubGet(s"/paye-registration/$regId/status", 404, "")
       stubPost(s"/incorporation-information/subscribe/$txId/regime/paye-fe/subscriber/SCRS", 202, "")
 
-      val currentProfileService = new CurrentProfileService(businessRegistrationConnector, payeRegistrationConnector, keystoreConnector, companyRegistrationConnector, incorpInfoConnector)
+      val currentProfileService = new CurrentProfileService(businessRegistrationConnector, payeRegistrationConnector, sessionCacheService, companyRegistrationConnector, incorpInfoConnector)
 
       def getResponse = currentProfileService.fetchAndStoreCurrentProfile
 
       await(getResponse) mustBe expectedCurrentProfile
-
-      verifySessionCacheData(sessionId, "CurrentProfile", Some(expectedCurrentProfile))
+      verifySessionCacheData[CurrentProfile](DataKey("CurrentProfile"),Some(expectedCurrentProfile))
     }
 
     "get a Current Profile" when {
@@ -184,13 +186,13 @@ class CurrentProfileServiceISpec extends IntegrationSpecBase with CachingStub {
         stubGet(s"/paye-registration/$regId/status", 200, backendStatus("submitted"))
         stubPost(s"/incorporation-information/subscribe/$txId/regime/paye-fe/subscriber/SCRS", 202, "")
 
-        val currentProfileService = new CurrentProfileService(businessRegistrationConnector, payeRegistrationConnector, keystoreConnector, companyRegistrationConnector, incorpInfoConnector)
+        val currentProfileService = new CurrentProfileService(businessRegistrationConnector, payeRegistrationConnector, sessionCacheService, companyRegistrationConnector, incorpInfoConnector)
 
         def getResponse = currentProfileService.fetchAndStoreCurrentProfile
 
         await(getResponse) mustBe expectedCurrentProfile
 
-        verifySessionCacheData(sessionId, "CurrentProfile", Some(expectedCurrentProfile))
+        verifySessionCacheData[CurrentProfile](DataKey("CurrentProfile"),Some(expectedCurrentProfile))
       }
 
       "II subscription returns 200 with json response" in {
@@ -239,13 +241,13 @@ class CurrentProfileServiceISpec extends IntegrationSpecBase with CachingStub {
         stubGet(s"/paye-registration/$regId/status", 200, backendStatus("submitted"))
         stubPost(s"/incorporation-information/subscribe/$txId/regime/paye-fe/subscriber/SCRS", 200, iiSubscriptionRes)
 
-        val currentProfileService = new CurrentProfileService(businessRegistrationConnector, payeRegistrationConnector, keystoreConnector, companyRegistrationConnector, incorpInfoConnector)
+        val currentProfileService = new CurrentProfileService(businessRegistrationConnector, payeRegistrationConnector, sessionCacheService, companyRegistrationConnector, incorpInfoConnector)
 
         def getResponse = currentProfileService.fetchAndStoreCurrentProfile
 
         await(getResponse) mustBe expectedCurrentProfile
 
-        verifySessionCacheData(sessionId, "CurrentProfile", Some(expectedCurrentProfile))
+        verifySessionCacheData[CurrentProfile](DataKey("CurrentProfile"),Some(expectedCurrentProfile))
       }
     }
   }

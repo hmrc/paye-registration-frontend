@@ -45,15 +45,15 @@ class ConfirmationControllerSpec extends PayeComponentSpec with PayeFakedApp {
 
   class Setup extends AuthHelpers {
     override val authConnector = mockAuthConnector
-    override val keystoreConnector = mockKeystoreConnector
+    override val sessionCacheService = mockSessionCacheService
 
     val controller = new ConfirmationController(
-      mockKeystoreConnector,
+      mockSessionCacheService,
       mockConfirmationService,
-      mockS4LService,
       mockCompanyDetailsService,
       mockIncorpInfoService,
       mockEmailService,
+      mockDataCacheService,
       mockAuthConnector,
       mockIncorpInfoConnector,
       mockPayeRegService,
@@ -77,7 +77,7 @@ class ConfirmationControllerSpec extends PayeComponentSpec with PayeFakedApp {
 
       when(mockEmailService.sendAcknowledgementEmail(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(EmailSent))
-      when(mockS4LService.clear(any())(any(), ArgumentMatchers.any())) thenReturn Future.successful(successHttpResponse)
+      when(mockDataCacheService.clearCache(any())(any())) thenReturn Future.successful(successHttpResponse)
 
       when(authConnector.authorise(ArgumentMatchers.eq(EmptyPredicate), ArgumentMatchers.eq(Retrievals.name))(ArgumentMatchers.any(), ArgumentMatchers.any())
             ).thenReturn(Future.successful(Some(Name(Some("testFirstName"), None))))
@@ -103,7 +103,7 @@ class ConfirmationControllerSpec extends PayeComponentSpec with PayeFakedApp {
 
       when(mockEmailService.sendAcknowledgementEmail(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(EmailDifficulties))
-      when(mockS4LService.clear(any())(any(), ArgumentMatchers.any())) thenReturn Future.successful(successHttpResponse)
+      when(mockDataCacheService.clearCache(any())(any())) thenReturn Future.successful(successHttpResponse)
       when(authConnector.authorise(ArgumentMatchers.eq(EmptyPredicate), ArgumentMatchers.eq(Retrievals.name))(ArgumentMatchers.any(), ArgumentMatchers.any())
       ).thenReturn(Future.successful(Some(Name(Some("testFirstName"), None))))
 

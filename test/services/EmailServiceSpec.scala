@@ -24,10 +24,12 @@ import org.mockito.ArgumentMatchers
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.when
 import play.api.Configuration
+import play.api.libs.json.JsObject
 import play.api.test.FakeRequest
+import uk.gov.hmrc.mongo.cache.CacheItem
 import utils.{PAYEFeatureSwitch, TaxYearConfig}
 
-import java.time.LocalDate
+import java.time.{Instant, LocalDate}
 import scala.concurrent.{ExecutionContext, Future}
 
 class EmailServiceSpec extends PayeComponentSpec {
@@ -45,10 +47,12 @@ class EmailServiceSpec extends PayeComponentSpec {
     mockEmailConnector,
     mockPayeRegistrationConnector,
     mockIncorpInfoConnector,
-    mockS4LConnector,
+    mockDataCacheService,
     new TaxYearConfig(TestAppConfig)
   )(ExecutionContext.Implicits.global)
 
+
+  val blankCacheItem: CacheItem = CacheItem("tstID",JsObject.empty,Instant.now,Instant.now)
 
   "primeEmailData" should {
     "return a cache map" when {
@@ -56,11 +60,11 @@ class EmailServiceSpec extends PayeComponentSpec {
         when(mockPayeRegistrationConnector.getEmployment(any())(any(), ArgumentMatchers.any()))
           .thenReturn(Future(Some(Fixtures.validEmploymentApi)))
 
-        when(mockS4LConnector.saveForm(any(), any(), any())(any(), any(), any()))
-          .thenReturn(Future(Fixtures.blankCacheMap))
+        when(mockDataCacheService.saveForm(any(), any(), any())(any(), any()))
+          .thenReturn(Future(blankCacheItem))
 
         val result = await(service.primeEmailData("testRegId"))
-        result mustBe Fixtures.blankCacheMap
+        result mustBe blankCacheItem
       }
     }
   }
@@ -71,7 +75,7 @@ class EmailServiceSpec extends PayeComponentSpec {
         when(mockCompRegConnector.getVerifiedEmail(any())(any(), ArgumentMatchers.any()))
           .thenReturn(Future.successful(Some("foo@foo.com")))
 
-        when(mockS4LConnector.fetchAndGet[LocalDate](any(), any())(any(), any()))
+        when(mockDataCacheService.fetchForm[LocalDate](any(), any())(any(), any()))
           .thenReturn(Future(Some(LocalDate.of(2018, 5, 1))))
 
         when(mockIncorpInfoConnector.getCoHoCompanyDetails(any(), any())(any(), any()))
@@ -88,7 +92,7 @@ class EmailServiceSpec extends PayeComponentSpec {
         when(mockCompRegConnector.getVerifiedEmail(any())(any(), ArgumentMatchers.any()))
           .thenReturn(Future.successful(Some("foo@foo.com")))
 
-        when(mockS4LConnector.fetchAndGet[LocalDate](any(), any())(any(), any()))
+        when(mockDataCacheService.fetchForm[LocalDate](any(), any())(any(), any()))
           .thenReturn(Future(Some(LocalDate.of(2018, 10, 26))))
 
         when(mockIncorpInfoConnector.getCoHoCompanyDetails(any(), any())(any(), any()))
@@ -107,7 +111,7 @@ class EmailServiceSpec extends PayeComponentSpec {
         when(mockCompRegConnector.getVerifiedEmail(any())(any(), ArgumentMatchers.any()))
           .thenReturn(Future.successful(Some("foo@foo.com")))
 
-        when(mockS4LConnector.fetchAndGet[LocalDate](any(), any())(any(), any()))
+        when(mockDataCacheService.fetchForm[LocalDate](any(), any())(any(), any()))
           .thenReturn(Future(None))
 
         val result = await(service.sendAcknowledgementEmail(cp, "testAckRef", Some("Name from auth")))
@@ -118,7 +122,7 @@ class EmailServiceSpec extends PayeComponentSpec {
         when(mockCompRegConnector.getVerifiedEmail(any())(any(), ArgumentMatchers.any()))
           .thenReturn(Future.successful(Some("foo@foo.com")))
 
-        when(mockS4LConnector.fetchAndGet[LocalDate](any(), any())(any(), any()))
+        when(mockDataCacheService.fetchForm[LocalDate](any(), any())(any(), any()))
           .thenReturn(Future(Some(LocalDate.of(2018, 10, 26))))
 
         when(mockIncorpInfoConnector.getCoHoCompanyDetails(any(), any())(any(), any()))
@@ -132,7 +136,7 @@ class EmailServiceSpec extends PayeComponentSpec {
         when(mockCompRegConnector.getVerifiedEmail(any())(any(), ArgumentMatchers.any()))
           .thenReturn(Future.successful(Some("foo@foo.com")))
 
-        when(mockS4LConnector.fetchAndGet[LocalDate](any(), any())(any(), any()))
+        when(mockDataCacheService.fetchForm[LocalDate](any(), any())(any(), any()))
           .thenReturn(Future(Some(LocalDate.of(2018, 10, 26))))
 
         when(mockIncorpInfoConnector.getCoHoCompanyDetails(any(), any())(any(), any()))

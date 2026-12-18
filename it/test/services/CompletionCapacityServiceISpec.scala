@@ -19,17 +19,18 @@ package services
 import com.github.tomakehurst.wiremock.client.WireMock.{aResponse, get, stubFor, urlMatching}
 import connectors.{BusinessRegistrationConnector, PAYERegistrationConnector}
 import enums.UserCapacity
-import itutil.{CachingStub, IntegrationSpecBase, WiremockHelper}
+import itutil.{CachingStub, IntegrationSpecBase, SessionStub, WiremockHelper}
 import models.view.CompletionCapacity
 import play.api.Application
 import play.api.inject.guice.GuiceApplicationBuilder
+import play.api.libs.crypto.DefaultCookieSigner
 import play.api.test.FakeRequest
 import uk.gov.hmrc.http.HeaderCarrier
 
 import java.util.UUID
 import scala.concurrent.ExecutionContext
 
-class CompletionCapacityServiceISpec extends IntegrationSpecBase with CachingStub {
+class CompletionCapacityServiceISpec extends IntegrationSpecBase with CachingStub with SessionStub {
   val mockHost: String = WiremockHelper.wiremockHost
   val mockPort: Int = WiremockHelper.wiremockPort
   val mockUrl: String = s"http://$mockHost:$mockPort"
@@ -47,10 +48,11 @@ class CompletionCapacityServiceISpec extends IntegrationSpecBase with CachingStu
     .configure(config)
     .build()
 
+  lazy val defaultCookieSigner: DefaultCookieSigner = app.injector.instanceOf[DefaultCookieSigner]
+
   lazy val payeRegistrationConnector = app.injector.instanceOf[PAYERegistrationConnector]
   lazy val busRegConnector = app.injector.instanceOf[BusinessRegistrationConnector]
 
-  implicit val hc = HeaderCarrier()
   override lazy implicit val ec = app.injector.instanceOf[ExecutionContext]
   implicit val request: FakeRequest[_] = FakeRequest()
 

@@ -16,17 +16,19 @@
 
 package services
 
-import common.exceptions.S4LFetchExceptionType
+import common.exceptions.DataCacheFetchExceptionType
 import helpers.PayeComponentSpec
 import models.view.PAYEContactDetails
 import models.{Address, DigitalContactDetails}
 import org.mockito.ArgumentMatchers
 import org.mockito.Mockito._
-import play.api.libs.json.Format
+import play.api.libs.json.{Format, JsObject, Json}
 import play.api.test.FakeRequest
 import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.http.cache.client.CacheMap
+import uk.gov.hmrc.mongo.cache.CacheItem
 
+import java.time.Instant
 import scala.concurrent.{ExecutionContext, Future}
 
 class PrepopulationServiceSpec extends PayeComponentSpec {
@@ -36,7 +38,7 @@ class PrepopulationServiceSpec extends PayeComponentSpec {
   class Setup {
     val service: PrepopulationService = new PrepopulationService(
       busRegConnector = mockBusinessRegistrationConnector,
-      s4LService = mockS4LService
+      dataCacheService = mockDataCacheService
     ) {
       override implicit val ec: ExecutionContext = scala.concurrent.ExecutionContext.Implicits.global
     }
@@ -150,11 +152,12 @@ class PrepopulationServiceSpec extends PayeComponentSpec {
   "GetAddresses" should {
     "return a list of addresses" in new Setup {
       val regId = "regID"
+      val cacheItem: CacheItem = CacheItem("PrePopAddresses",JsObject.empty,Instant.now,Instant.now)
       when(mockBusinessRegistrationConnector.retrieveAddresses(ArgumentMatchers.contains(regId))(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any()))
         .thenReturn(Future.successful(Seq(addr1, addr2)))
-      when(mockS4LService.saveIntMap(ArgumentMatchers.contains("PrePopAddresses"), ArgumentMatchers.any(), ArgumentMatchers.contains(regId))
-      (ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Address]](), ArgumentMatchers.any()))
-        .thenReturn(Future.successful(CacheMap("PrePopAddresses", Map.empty)))
+      when(mockDataCacheService.saveForm[Map[Int,Address]](ArgumentMatchers.contains(regId), ArgumentMatchers.contains("PrePopAddresses"), ArgumentMatchers.any())
+      (ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Map[Int,Address]]]()))
+        .thenReturn(Future.successful(cacheItem))
 
       await(service.getPrePopAddresses(regId, addr3, None, None)) mustBe Map(0 -> addr1, 1 -> addr2)
     }
@@ -173,27 +176,30 @@ class PrepopulationServiceSpec extends PayeComponentSpec {
   "GetAddress" should {
     "fetch an address by ID" in new Setup {
       val regId = "9999"
-      when(mockS4LService.fetchAndGetIntMap(ArgumentMatchers.contains("PrePopAddresses"), ArgumentMatchers.contains(regId))
-      (ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Address]]()))
-        .thenReturn(Future.successful(Some(Map(0 -> addr1, 1 -> addr2, 2 -> addr3))))
+      val addrMap: Option[Map[Int, Address]] = Some(Map(0 -> addr1, 1 -> addr2, 2 -> addr3))
+      when(mockDataCacheService.fetchForm[Map[Int,Address]](ArgumentMatchers.contains(regId), ArgumentMatchers.contains("PrePopAddresses"))
+        (ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Map[Int,Address]]]()))
+        .thenReturn(Future.successful(addrMap))
 
       await(service.getAddress(regId, 1)) mustBe addr2
     }
-    "throw an exception when no addresses are returned from S4L" in new Setup {
-      val regId = "9999"
-      when(mockS4LService.fetchAndGetIntMap(ArgumentMatchers.contains("PrePopAddresses"), ArgumentMatchers.contains(regId))
-      (ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Address]]()))
-        .thenReturn(Future.successful(None))
 
-      intercept[S4LFetchExceptionType](await(service.getAddress(regId, 1)))
+    "throw an exception when no addresses are returned from DataCache" in new Setup {
+      val regId = "9999"
+      when(mockDataCacheService.fetchForm[Map[Int,Address]](ArgumentMatchers.contains(regId), ArgumentMatchers.contains("PrePopAddresses"))
+        (ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Map[Int,Address]]]()))
+        .thenReturn(Future.successful(Some(Map())))
+
+      intercept[DataCacheFetchExceptionType](await(service.getAddress(regId, 1)))
     }
-    "throw an exception when there is no address corresponding to the passed key returned from S4L" in new Setup {
+    "throw an exception when there is no address corresponding to the passed key returned from DataCache" in new Setup {
       val regId = "9999"
-      when(mockS4LService.fetchAndGetIntMap(ArgumentMatchers.contains("PrePopAddresses"), ArgumentMatchers.contains(regId))
-      (ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Address]]()))
-        .thenReturn(Future.successful(Some(Map(0 -> addr1, 1 -> addr2))))
+      val addrMap: Option[Map[Int, Address]] = Some(Map(0 -> addr1, 1 -> addr2))
+      when(mockDataCacheService.fetchForm[Map[Int,Address]](ArgumentMatchers.contains(regId), ArgumentMatchers.contains("PrePopAddresses"))
+        (ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any[Format[Map[Int,Address]]]()))
+        .thenReturn(Future.successful(addrMap))
 
-      intercept[S4LFetchExceptionType](await(service.getAddress(regId, 2)))
+      intercept[DataCacheFetchExceptionType](await(service.getAddress(regId, 2)))
     }
   }
 

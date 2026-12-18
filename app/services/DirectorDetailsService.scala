@@ -31,7 +31,7 @@ import scala.concurrent.{ExecutionContext, Future}
 
 class DirectorDetailsService @Inject()(val payeRegConnector: PAYERegistrationConnector,
                                            val incorpInfoService: IncorporationInformationService,
-                                           val s4LService: S4LService
+                                       val dataCacheService: DataCacheService
                                           )(implicit val appConfig: AppConfig, implicit val ec: ExecutionContext) extends RegistrationAllowlist {
 
   implicit val formatRecordSet: OFormat[Directors] = Directors.directorMappingFormat
@@ -52,13 +52,13 @@ class DirectorDetailsService @Inject()(val payeRegConnector: PAYERegistrationCon
 
 
   private def saveToS4L(viewData: Directors, regId: String)(implicit hc: HeaderCarrier, request: Request[_]): Future[Directors] = {
-    s4LService.saveForm[Directors](CacheKeys.DirectorDetails.toString, viewData, regId).map(_ => viewData)
+    dataCacheService.saveForm[Directors](regId, CacheKeys.DirectorDetails.toString, viewData).map(_ => viewData)
   }
 
   def getDirectorDetails(regId: String, transactionId: String)(implicit hc: HeaderCarrier, request: Request[_]): Future[Directors] = {
     for {
       iiDirectors <- incorpInfoService.getDirectorDetails(txId = transactionId, regId)
-      backendDirectors <- s4LService.fetchAndGet(CacheKeys.DirectorDetails.toString, regId) flatMap {
+      backendDirectors <- dataCacheService.fetchForm(regId, CacheKeys.DirectorDetails.toString) flatMap {
         case Some(dirs) => Future.successful(dirs)
         case None => for {
           regResponse <- ifRegIdNotAllowlisted(regId) {
@@ -82,7 +82,7 @@ class DirectorDetailsService @Inject()(val payeRegConnector: PAYERegistrationCon
       completeAPI =>
         for {
           details <- payeRegConnector.upsertDirectors(regId, completeAPI)
-          clearData <- s4LService.clear(regId)
+          clearData <- dataCacheService.clearCache(regId)
         } yield DownstreamOutcome.Success
     )
   }

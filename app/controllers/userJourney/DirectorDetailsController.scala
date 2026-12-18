@@ -17,7 +17,7 @@
 package controllers.userJourney
 
 import config.AppConfig
-import connectors.{IncorporationInformationConnector, KeystoreConnector}
+import connectors.IncorporationInformationConnector
 import controllers.{AuthRedirectUrls, PayeBaseController}
 import forms.directorDetails.DirectorDetailsForm
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
@@ -31,8 +31,7 @@ import scala.concurrent.{ExecutionContext, Future}
 
 @Singleton
 class DirectorDetailsController @Inject()(val directorDetailsService: DirectorDetailsService,
-                                          val keystoreConnector: KeystoreConnector,
-                                          val s4LService: S4LService,
+                                          val sessionCacheService: SessionCacheService,
                                           val companyDetailsService: CompanyDetailsService,
                                           val incorpInfoService: IncorporationInformationService,
                                           val authConnector: AuthConnector,
