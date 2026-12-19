@@ -37,9 +37,8 @@ import scala.concurrent.{ExecutionContext, Future}
 @Singleton
 class PayeStartController @Inject()(val currentProfileService: CurrentProfileService,
                                     val payeRegistrationService: PAYERegistrationService,
-                                    val keystoreConnector: KeystoreConnector,
+                                    val sessionCacheService: SessionCacheService,
                                     val authConnector: AuthConnector,
-                                    val s4LService: S4LService,
                                     val companyDetailsService: CompanyDetailsService,
                                     val incorpInfoService: IncorporationInformationService,
                                     val businessRegistrationConnector: BusinessRegistrationConnector,
@@ -83,7 +82,7 @@ class PayeStartController @Inject()(val currentProfileService: CurrentProfileSer
   }
 
   private def getRegIdAndTxId(implicit hc: HeaderCarrier, request: Request[_]): Future[(String, String)] = {
-    keystoreConnector.fetchAndGet[CurrentProfile](CacheKeys.CurrentProfile.toString) flatMap {
+    sessionCacheService.get[CurrentProfile](CacheKeys.CurrentProfile.toString) flatMap {
       case Some(profile) => Future.successful((profile.registrationID, profile.companyTaxRegistration.transactionId))
       case None => for {
         businessProfile <- businessRegistrationConnector.retrieveCurrentProfile

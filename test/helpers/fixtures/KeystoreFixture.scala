@@ -17,14 +17,16 @@
 package helpers.fixtures
 
 import models.api.SessionMap
-import models.external.BusinessProfile
-import play.api.libs.json.JsValue
-import uk.gov.hmrc.http.cache.client.CacheMap
+import models.external.{BusinessProfile, CompanyRegistrationProfile, CurrentProfile}
+import play.api.libs.json.{JsObject, JsValue}
+import uk.gov.hmrc.mongo.cache.CacheItem
+
+import java.time.Instant
 
 
 trait KeystoreFixture {
 
-  lazy val validCurrentProfileResponse = BusinessProfile(
+  lazy val validCurrentProfileResponse: BusinessProfile = BusinessProfile(
     "12345",
     "ENG"
   )
@@ -35,10 +37,16 @@ trait KeystoreFixture {
     transactionId = "testTxId",
     data = Map.empty[String, JsValue]
   )
+  val currentProfile: CurrentProfile = CurrentProfile(registrationID = "testRegId",
+    companyTaxRegistration = CompanyRegistrationProfile("", ""), language = "en", payeRegistrationSubmitted = true, incorpStatus = None)
+  val blankCacheItem: CacheItem = CacheItem("tstID",JsObject.empty,Instant.now,Instant.now)
 
-  val blankCacheMap = CacheMap(
-    id = "tstID",
-    data = Map.empty[String, JsValue]
-  )
+  def someProfileFor(regId: String) : Option[CurrentProfile] = Some(CurrentProfile(
+    regId,
+    CompanyRegistrationProfile("held", "txId", None, None),
+    "ENG",
+    payeRegistrationSubmitted = false,
+    incorpStatus = None
+  ))
 
 }

@@ -18,7 +18,7 @@ package frontend
 
 import com.github.tomakehurst.wiremock.client.WireMock._
 import enums.CacheKeys
-import itutil.{CachingStub, IntegrationSpecBase, LoginStub, WiremockHelper}
+import itutil._
 import models.DigitalContactDetails
 import org.jsoup.Jsoup
 import org.scalatest.BeforeAndAfterEach
@@ -35,25 +35,16 @@ import scala.jdk.CollectionConverters.ListHasAsScala
 
 class CompanyDetailsMethodISpec extends IntegrationSpecBase
   with LoginStub
-  with CachingStub
+  with SessionStub
+  with DataCacheStub
   with BeforeAndAfterEach
   with WiremockHelper {
-
-  val mockHost = WiremockHelper.wiremockHost
-  val mockPort = WiremockHelper.wiremockPort
-  val mockUrl = s"http://$mockHost:$mockPort"
 
   lazy val config = Map(
     "play.filters.csrf.header.bypassHeaders.X-Requested-With" -> "*",
     "play.filters.csrf.header.bypassHeaders.Csrf-Token" -> "nocheck",
     "auditing.consumer.baseUri.host" -> s"$mockHost",
     "auditing.consumer.baseUri.port" -> s"$mockPort",
-    "microservice.services.cachable.session-cache.host" -> s"$mockHost",
-    "microservice.services.cachable.session-cache.port" -> s"$mockPort",
-    "microservice.services.cachable.session-cache.domain" -> "keystore",
-    "microservice.services.cachable.short-lived-cache.host" -> s"$mockHost",
-    "microservice.services.cachable.short-lived-cache.port" -> s"$mockPort",
-    "microservice.services.cachable.short-lived-cache.domain" -> "save4later",
     "microservice.services.auth.host" -> s"$mockHost",
     "microservice.services.auth.port" -> s"$mockPort",
     "microservice.services.paye-registration.host" -> s"$mockHost",
@@ -73,26 +64,29 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
     "defaultSeqDirector" -> "W3siZGlyZWN0b3IiOnsiZm9yZW5hbWUiOiJmYXVsdHkiLCJzdXJuYW1lIjoiZGVmYXVsdCJ9fV0=",
     "mongodb.uri" -> s"$mongoUri"
   )
-
   override lazy val app: Application = new GuiceApplicationBuilder()
     .configure(config)
     .build()
-
   lazy val defaultCookieSigner: DefaultCookieSigner = app.injector.instanceOf[DefaultCookieSigner]
-
-  override def beforeEach() {
-    resetWiremock()
-  }
-
+  val mockHost = WiremockHelper.wiremockHost
+  val mockPort = WiremockHelper.wiremockPort
+  val mockUrl = s"http://$mockHost:$mockPort"
   val regId = "3"
   val txId = "12345"
   val companyName = "Foo Ltd"
-  val tradingNameFromPrePop =
+  val tradingNameFromPrePop: String =
     """
       |{
-      | "tradingName" : "fooBarWizz From Pre Pop"
+      | "tradingName" : {
+      |     "differentName": true,
+      |     "tradingName": "$tradingName"}
       |}
     """.stripMargin
+
+  override def beforeEach(): Unit = {
+    super.beforeEach()
+    resetWiremock()
+  }
 
 
   "GET Trading Name" should {
@@ -100,8 +94,8 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
       val tradingName = "Foo Trading"
       setupSimpleAuthMocks()
       stubSuccessfulLogin()
-      stubPayeRegDocumentStatus(regId)
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
+
 
       val companyProfileDoc =
         """
@@ -117,19 +111,22 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
           |}
         """.stripMargin
       stubGet(s"/incorporation-information/$txId/company-profile", 200, companyProfileDoc)
-      stubGet(s"/save4later/paye-registration-frontend/$regId", 404, "")
+      saveDataCache(regId,CacheKeys.CompanyDetails.toString,companyProfileDoc)
+
       val roDoc = s"""{"line1":"1", "line2":"2", "postCode":"pc"}"""
       val payeDoc =
         s"""{
            |"companyName": "$companyName",
-           |"tradingName": "$tradingName",
+           |"tradingName": {
+           |     "differentName": true,
+           |     "tradingName": "$tradingName"},
            |"roAddress": $roDoc,
            |"ppobAddress": $roDoc,
            |"businessContactDetails": {}
            |}""".stripMargin
       stubGet(s"/paye-registration/$regId/company-details", 200, payeDoc)
       val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
-      stubPut(s"/save4later/paye-registration-frontend/$regId/data/CompanyDetails", 200, dummyS4LResponse)
+      saveDataCache[JsObject](regId,"CompanyDetails", Json.parse(payeDoc).as[JsObject])
 
       val fResponse = buildClient("/trading-name").
         withHttpHeaders(HeaderNames.COOKIE -> getSessionCookie()).
@@ -153,10 +150,8 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
     "Return a populated from pre pop page if PayeReg returns a NotFound response" in {
       setupSimpleAuthMocks()
       stubSuccessfulLogin()
-      stubPayeRegDocumentStatus(regId)
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
-      stubGet(s"/save4later/paye-registration-frontend/$regId", 404, "")
       stubGet(s"/paye-registration/$regId/company-details", 404, "")
       stubGet(s"/business-registration/$regId/contact-details", 404, "")
       stubGet(s"/business-registration/$regId/trading-name", 200, tradingNameFromPrePop)
@@ -178,8 +173,15 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
       stubGet(s"/incorporation-frontend-stubs/corporation-tax-registration/$regId/confirmation-references", 200, crDoc)
       val roDoc = s"""{"premises":"p", "address_line_1":"1", "locality":"l"}"""
       stubGet(s"/incorporation-frontend-stubs/$txId/ro-address", 200, roDoc)
-      val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
-      stubPut(s"/save4later/paye-registration-frontend/$regId/data/CompanyDetails", 200, dummyS4LResponse)
+      val companyDetailsJson = Json.obj(
+        "companyName" -> companyName,
+        "roAddress" -> Json.obj(
+          "line1" -> "1",
+          "line2" -> "2",
+          "postCode" -> "pc"
+        )
+      )
+      saveDataCache[JsObject](regId,"CompanyDetails", companyDetailsJson)
 
       val fResponse = buildClient("/trading-name").
         withHttpHeaders(HeaderNames.COOKIE -> getSessionCookie()).
@@ -197,12 +199,10 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
 
       setupSimpleAuthMocks()
       stubSuccessfulLogin()
-      stubPayeRegDocumentStatus(regIdAllowlisted)
-      stubSessionCacheMetadata(SessionId, regIdAllowlisted)
+      cacheCustomerProfile(regIdAllowlisted)
 
-      stubGet(s"/save4later/paye-registration-frontend/$regIdAllowlisted", 404, "")
       val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
-      stubPut(s"/save4later/paye-registration-frontend/$regIdAllowlisted/data/CompanyDetails", 200, dummyS4LResponse)
+      saveDataCache[JsObject](regId,"CompanyDetails", Json.parse(dummyS4LResponse).as[JsObject])
       stubGet(s"/business-registration/$regIdAllowlisted/trading-name", 200, tradingNameFromPrePop)
       val fResponse = buildClient("/trading-name").
         withHttpHeaders(HeaderNames.COOKIE -> getSessionCookie()).
@@ -226,8 +226,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
       val csrfToken = UUID.randomUUID().toString
 
       setupSimpleAuthMocks()
-      stubPayeRegDocumentStatus(regId)
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       val companyProfileDoc =
         """
@@ -255,10 +254,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
            |"ppobAddress": $roDoc,
            |"businessContactDetails": {}
            |}""".stripMargin
-      stubS4LGet(regId, "CompanyDetails", payeDoc)
-
-      val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
-      stubPut(s"/save4later/paye-registration-frontend/$regId/data/CompanyDetails", 200, dummyS4LResponse)
+      saveDataCache[JsObject](regId,"CompanyDetails", Json.parse(payeDoc).as[JsObject])
 
       val updatedPayeDoc =
         s"""{
@@ -269,8 +265,6 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
            |"businessContactDetails": {}
            |}""".stripMargin
       stubPatch(s"/paye-registration/$regId/company-details", 200, updatedPayeDoc)
-
-      stubDelete(s"/save4later/paye-registration-frontend/$regId", 200, "")
 
       val sessionCookie = getSessionCookie(Map("csrfToken" -> csrfToken))
 
@@ -306,14 +300,10 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
 
       stubSuccessfulLogin()
 
-      stubSessionCacheMetadata(SessionId, regIdAllowlisted)
-
-      stubPayeRegDocumentStatus(regIdAllowlisted)
-
-      stubGet(s"/save4later/paye-registration-frontend/${regIdAllowlisted}", 404, "")
+      cacheCustomerProfile(regIdAllowlisted)
 
       val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
-      stubPut(s"/save4later/paye-registration-frontend/${regIdAllowlisted}/data/CompanyDetails", 200, dummyS4LResponse)
+      saveDataCache[JsObject](regId,"CompanyDetails", Json.parse(dummyS4LResponse).as[JsObject])
 
       val fResponse = buildClient("/confirm-registered-office-address").
         withHttpHeaders(HeaderNames.COOKIE -> getSessionCookie()).
@@ -332,11 +322,10 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
     "show the page with the RO Address when there is no PPOB Address" in {
       setupSimpleAuthMocks()
       stubSuccessfulLogin()
-      stubPayeRegDocumentStatus(regId)
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
       stubGet(s"/business-registration/$regId/addresses", 200, """{"addresses":[]}""")
       val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
-      stubPut(s"/save4later/paye-registration-frontend/$regId/data/PrePopAddresses", 200, dummyS4LResponse)
+      saveDataCache[JsObject](regId,"PrePopAddresses", Json.parse(dummyS4LResponse).as[JsObject])
 
       val roDoc = s"""{"line1":"11", "line2":"22", "postCode":"pc1 1pc"}"""
       val payeDoc =
@@ -346,7 +335,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
            |"roAddress": $roDoc,
            |"businessContactDetails": {}
            |}""".stripMargin
-      stubS4LGet(regId, "CompanyDetails", payeDoc)
+      saveDataCache[JsObject](regId,"CompanyDetails", Json.parse(payeDoc).as[JsObject])
 
       val fResponse = buildClient("/where-company-carries-out-business-activities").
         withHttpHeaders(HeaderNames.COOKIE -> getSessionCookie()).
@@ -366,11 +355,10 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
 
       setupSimpleAuthMocks()
       stubSuccessfulLogin()
-      stubPayeRegDocumentStatus(regId)
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
       stubGet(s"/business-registration/$regId/addresses", 200, """{"addresses":[]}""")
       val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
-      stubPut(s"/save4later/paye-registration-frontend/$regId/data/PrePopAddresses", 200, dummyS4LResponse)
+      saveDataCache[JsObject](regId,"PrePopAddresses", Json.parse(dummyS4LResponse).as[JsObject])
 
       val roDoc = s"""{"line1":"11", "line2":"22", "postCode":"pc1 1pc"}"""
       val payeDoc =
@@ -381,7 +369,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
            |"ppobAddress": $roDoc,
            |"businessContactDetails": {}
            |}""".stripMargin
-      stubS4LGet(regId, "CompanyDetails", payeDoc)
+      saveDataCache[JsObject](regId,"CompanyDetails", Json.parse(payeDoc).as[JsObject])
 
       val fResponse = buildClient("/where-company-carries-out-business-activities").
         withHttpHeaders(HeaderNames.COOKIE -> getSessionCookie()).
@@ -400,11 +388,10 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
     "show the page with both PPOB and RO Addresses when there are two different addresses" in {
       setupSimpleAuthMocks()
       stubSuccessfulLogin()
-      stubPayeRegDocumentStatus(regId)
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
       stubGet(s"/business-registration/$regId/addresses", 200, """{"addresses":[]}""")
       val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
-      stubPut(s"/save4later/paye-registration-frontend/$regId/data/PrePopAddresses", 200, dummyS4LResponse)
+      saveDataCache[JsObject](regId,"PrePopAddresses", Json.parse(dummyS4LResponse).as[JsObject])
 
       val roDoc = s"""{"line1":"11", "line2":"22", "postCode":"pc1 1pc"}"""
       val ppobDoc = s"""{"line1":"22", "line2":"23", "postCode":"pc1 1pc"}"""
@@ -416,7 +403,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
            |"ppobAddress": $ppobDoc,
            |"businessContactDetails": {}
            |}""".stripMargin
-      stubS4LGet(regId, "CompanyDetails", payeDoc)
+      saveDataCache[JsObject](regId,"CompanyDetails", Json.parse(payeDoc).as[JsObject])
 
       val fResponse = buildClient("/where-company-carries-out-business-activities").
         withHttpHeaders(HeaderNames.COOKIE -> getSessionCookie()).
@@ -436,11 +423,10 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
     "show the page without prepop addresses if an error is returned from Business Registration" in {
       setupSimpleAuthMocks()
       stubSuccessfulLogin()
-      stubPayeRegDocumentStatus(regId)
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
       stubGet(s"/business-registration/$regId/addresses", 403, "")
       val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
-      stubPut(s"/save4later/paye-registration-frontend/$regId/data/PrePopAddresses", 200, dummyS4LResponse)
+      saveDataCache[JsObject](regId,"PrePopAddresses", Json.parse(dummyS4LResponse).as[JsObject])
 
       val roDoc = s"""{"line1":"11", "line2":"22", "postCode":"pc1 1pc"}"""
       val payeDoc =
@@ -450,7 +436,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
            |"roAddress": $roDoc,
            |"businessContactDetails": {}
            |}""".stripMargin
-      stubS4LGet(regId, "CompanyDetails", payeDoc)
+      saveDataCache[JsObject](regId,"CompanyDetails", Json.parse(payeDoc).as[JsObject])
 
       val fResponse = buildClient("/where-company-carries-out-business-activities").
         withHttpHeaders(HeaderNames.COOKIE -> getSessionCookie()).
@@ -487,11 +473,10 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
 
       setupSimpleAuthMocks()
       stubSuccessfulLogin()
-      stubPayeRegDocumentStatus(regId)
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
       stubGet(s"/business-registration/$regId/addresses", 200, addresses)
       val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
-      stubPut(s"/save4later/paye-registration-frontend/$regId/data/PrePopAddresses", 200, dummyS4LResponse)
+      saveDataCache[JsObject](regId,"PrePopAddresses", Json.parse(addresses).as[JsObject])
 
       val roDoc = s"""{"line1":"11", "line2":"22", "postCode":"pc1 1pc"}"""
       val payeDoc =
@@ -501,7 +486,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
            |"roAddress": $roDoc,
            |"businessContactDetails": {}
            |}""".stripMargin
-      stubS4LGet(regId, "CompanyDetails", payeDoc)
+      saveDataCache[JsObject](regId,"CompanyDetails", Json.parse(payeDoc).as[JsObject])
 
       val fResponse = buildClient("/where-company-carries-out-business-activities").
         withHttpHeaders(HeaderNames.COOKIE -> getSessionCookie()).
@@ -538,11 +523,9 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
 
       setupSimpleAuthMocks()
       stubSuccessfulLogin()
-      stubPayeRegDocumentStatus(regId)
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
       stubGet(s"/business-registration/$regId/addresses", 200, addresses)
-      val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
-      stubPut(s"/save4later/paye-registration-frontend/$regId/data/PrePopAddresses", 200, dummyS4LResponse)
+      saveDataCache[JsObject](regId,"PrePopAddresses", Json.parse(addresses).as[JsObject])
 
       val roDoc = s"""{"line1":"11", "line2":"22", "postCode":"pc1 1pc"}"""
       val ppobDoc = s"""{"line1":"22", "line2":"23", "postCode":"pc1 1pc"}"""
@@ -554,7 +537,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
            |"ppobAddress": $ppobDoc,
            |"businessContactDetails": {}
            |}""".stripMargin
-      stubS4LGet(regId, "CompanyDetails", payeDoc)
+      saveDataCache[JsObject](regId,"CompanyDetails", Json.parse(payeDoc).as[JsObject])
 
       val fResponse = buildClient("/where-company-carries-out-business-activities").
         withHttpHeaders(HeaderNames.COOKIE -> getSessionCookie()).
@@ -576,11 +559,9 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
       setupAuthMocks()
       stubSuccessfulLogin()
 
-      stubPayeRegDocumentStatus(regId)
-
       val csrfToken = UUID.randomUUID().toString
 
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       val roDoc = s"""{"line1":"1","line2":"2","postCode":"pc"}"""
       val payeDoc =
@@ -591,7 +572,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
            |"businessContactDetails": {}
            |}""".stripMargin
 
-      stubS4LGet(regId, "CompanyDetails", payeDoc)
+      saveDataCache[JsObject](regId,"CompanyDetails", Json.parse(payeDoc).as[JsObject])
 
       val updatedPayeDoc =
         s"""{
@@ -602,8 +583,6 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
            |"businessContactDetails": {}
            |}""".stripMargin
       stubPatch(s"/paye-registration/$regId/company-details", 200, updatedPayeDoc)
-
-      stubDelete(s"/save4later/paye-registration-frontend/$regId", 200, "")
 
       val sessionCookie = getSessionCookie(Map("csrfToken" -> csrfToken))
 
@@ -650,12 +629,9 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
     "save to save for later with incomplete company details data and send Audit Event" in {
       setupAuthMocks()
       stubSuccessfulLogin()
-
-      stubPayeRegDocumentStatus(regId)
-
       val csrfToken = UUID.randomUUID().toString
 
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       val roDoc = s"""{"line1":"1","line2":"2","postCode":"pc"}"""
       val payeDoc =
@@ -665,7 +641,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
            |"roAddress": $roDoc
            |}""".stripMargin
 
-      stubS4LGet(regId, "CompanyDetails", payeDoc)
+      saveDataCache[JsObject](regId,"CompanyDetails", Json.parse(payeDoc).as[JsObject])
 
       val updatedPayeDoc =
         s"""{
@@ -674,7 +650,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
            |"roAddress": $roDoc,
            |"ppobAddress": $roDoc
            |}""".stripMargin
-      stubS4LPut(regId, "CompanyDetails", updatedPayeDoc)
+      saveDataCache[JsObject](regId,"CompanyDetails", Json.parse(payeDoc).as[JsObject])
 
       val sessionCookie = getSessionCookie(Map("csrfToken" -> csrfToken))
 
@@ -718,6 +694,20 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
            |}""".stripMargin
       val roDoc = s"""{"line1":"1","line2":"2","postCode":"pc"}"""
       val ppobDoc = s"""{"line1":"prepopLine1","line2":"prepopLine2","postCode":"prepopPC0"}"""
+      val payeDocForCache =
+        s"""{
+           |"companyName": "$companyName",
+           |"tradingName": {
+           |     "differentName": true,
+           |     "tradingName": "tName"},
+           |"roAddress": $roDoc,
+           |"ppobAddress": $roDoc,
+           |"businessContactDetails": {
+           |     "email": "email@email.zzz",
+           |     "mobileNumber": "1234567890",
+           |     "phoneNumber": "0987654321"
+           |  }
+           |}""".stripMargin
       val payeDoc =
         s"""{
            |"companyName": "$companyName",
@@ -745,15 +735,13 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
 
       setupAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
-      stubS4LGet(regId, "CompanyDetails", payeDoc)
-      stubS4LPut(regId, "CompanyDetails", payeDoc)
-      stubS4LGet(regId, CacheKeys.PrePopAddresses.toString, addresses)
+      saveDataCache[JsObject](regId,"CompanyDetails", Json.parse(payeDocForCache).as[JsObject])
+      saveDataCache[JsObject](regId,"PrePopAddresses", Json.parse(addresses).as[JsObject])
+
       stubPatch(s"/paye-registration/$regId/company-details", 200, updatedPayeDoc)
       stubGet(s"/paye-registration/$regId/company-details", 200, payeDoc)
-
-      stubDelete(s"/save4later/paye-registration-frontend/$regId", 200, "")
 
       val sessionCookie = getSessionCookie(Map("csrfToken" -> csrfToken))
       val fResponse = buildClient("/where-company-carries-out-business-activities").
@@ -793,9 +781,9 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
 
       setupAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
-      stubGet(s"/save4later/paye-registration-frontend/$regId", 200, "")
-      stubS4LGet(regId, CacheKeys.PrePopAddresses.toString, addresses)
+      cacheCustomerProfile(regId)
+
+      saveDataCache[JsObject](regId,"PrePopAddresses", Json.parse(addresses).as[JsObject])
 
       val sessionCookie = getSessionCookie(Map("csrfToken" -> csrfToken))
       val fResponse = buildClient("/where-company-carries-out-business-activities").
@@ -813,6 +801,22 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
   "GET savePPOBAddress" should {
     val addressLookupID = "888"
     val roDoc = s"""{"line1":"1","line2":"2","postCode":"pc"}"""
+
+    val payeDocForCache =
+      s"""{
+         |"companyName": "$companyName",
+         |"tradingName": {
+         |      "differentName": true,
+         |      "tradingName": "tName"},
+         |"roAddress": $roDoc,
+         |"ppobAddress": $roDoc,
+         |"businessContactDetails": {
+         |     "email": "email@email.zzz",
+         |     "mobileNumber": "1234567890",
+         |     "phoneNumber": "0987654321"
+         |  }
+         |}""".stripMargin
+
     val payeDoc =
       s"""{
          |"companyName": "$companyName",
@@ -865,13 +869,12 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
 
       setupAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
-      stubGet(s"/save4later/paye-registration-frontend/$regId", 404, "")
+      cacheCustomerProfile(regId)
       stubPatch(s"/paye-registration/$regId/company-details", 200, payeDoc)
       stubGet(s"/paye-registration/$regId/company-details", 200, payeDoc)
-      stubS4LPut(regId, "CompanyDetails", payeDoc)
+      saveDataCache[JsObject](regId,"CompanyDetails", Json.parse(payeDocForCache).as[JsObject])
+
       stubPost(s"/business-registration/$regId/addresses", 200, newAddress2BusReg)
-      stubDelete(s"/save4later/paye-registration-frontend/$regId", 200, "")
       stubGet(s"/api/confirmed\\?id\\=$addressLookupID", 200, addressFromALF)
 
       val response = await(buildClient(s"/return-from-address-for-ppob?id=$addressLookupID")
@@ -906,7 +909,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
     "get prepopulated from Business Registration" in {
       setupAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       val companyProfileDoc =
         s"""
@@ -922,11 +925,8 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
            |}
         """.stripMargin
       stubGet(s"/incorporation-information/$txId/company-profile", 200, companyProfileDoc)
-      stubGet(s"/save4later/paye-registration-frontend/$regId", 404, "")
       stubGet(s"/paye-registration/$regId/company-details", 404, "")
       stubGet(s"/business-registration/$regId/contact-details", 200, contactDetails)
-      val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
-      stubPut(s"/save4later/paye-registration-frontend/$regId/data/CompanyDetails", 200, dummyS4LResponse)
 
       val response = await(buildClient("/business-contact-details")
         .withHttpHeaders(HeaderNames.COOKIE -> getSessionCookie())
@@ -946,7 +946,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
     "get prepopulated from Paye Registration" in {
       setupAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       val roDoc = s"""{"line1":"1","line2":"2","postCode":"pc"}"""
       val payeDoc =
@@ -961,10 +961,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
            |   }
            |}""".stripMargin
 
-      stubGet(s"/save4later/paye-registration-frontend/$regId", 404, "")
       stubGet(s"/paye-registration/$regId/company-details", 200, payeDoc)
-      val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
-      stubPut(s"/save4later/paye-registration-frontend/$regId/data/CompanyDetails", 200, dummyS4LResponse)
 
       val response = await(buildClient("/business-contact-details")
         .withHttpHeaders(HeaderNames.COOKIE -> getSessionCookie())
@@ -982,7 +979,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
     "not be prepopulated if no data is found in Business Registration or Paye Registration" in {
       setupAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       stubGet(s"/paye-registration/$regId/contact-details", 404, "")
       stubGet(s"/business-registration/$regId/contact-details", 404, "")
@@ -995,7 +992,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
            |"roAddress": $roDoc
            |}""".stripMargin
 
-      stubS4LGet(regId, "CompanyDetails", payeDoc)
+      saveDataCache[JsObject](regId,"CompanyDetails", Json.parse(payeDoc).as[JsObject])
 
       val response = await(buildClient("/business-contact-details")
         .withHttpHeaders(HeaderNames.COOKIE -> getSessionCookie())
@@ -1013,7 +1010,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
     "not be prepopulated if no data is found in Paye Registration and error is returned from Business Registration" in {
       setupAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       stubGet(s"/paye-registration/$regId/contact-details", 404, "")
       stubGet(s"/business-registration/$regId/contact-details", 403, "")
@@ -1026,7 +1023,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
            |"roAddress": $roDoc
            |}""".stripMargin
 
-      stubS4LGet(regId, "CompanyDetails", payeDoc)
+      saveDataCache[JsObject](regId,"CompanyDetails", Json.parse(payeDoc).as[JsObject])
 
       val response = await(buildClient("/business-contact-details")
         .withHttpHeaders(HeaderNames.COOKIE -> getSessionCookie())
@@ -1056,7 +1053,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
 
       setupAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       stubGet(s"/paye-registration/$regId/contact-details", 404, "")
       stubGet(s"/business-registration/$regId/contact-details", 200, corruptedContactDetails)
@@ -1069,7 +1066,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
            |"roAddress": $roDoc
            |}""".stripMargin
 
-      stubS4LGet(regId, "CompanyDetails", payeDoc)
+      saveDataCache[JsObject](regId,"CompanyDetails", Json.parse(payeDoc).as[JsObject])
 
       val response = await(buildClient("/business-contact-details")
         .withHttpHeaders(HeaderNames.COOKIE -> getSessionCookie())
@@ -1124,11 +1121,10 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
     "upsert the business contact details in PAYE Registration and send Audit Event if different from Prepopulation" in {
       setupAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
-      stubS4LGet(regId, CacheKeys.CompanyDetails.toString, payeDoc)
+      saveDataCache[JsObject](regId,"CompanyDetails", Json.parse(payeDoc).as[JsObject])
       stubPatch(s"/paye-registration/$regId/company-details", 200, updatedPayeDoc)
-      stubDelete(s"/save4later/paye-registration-frontend/$regId", 200, "")
 
       val sessionCookie = getSessionCookie(Map("csrfToken" -> csrfToken, "CompanyName" -> "CompName"))
       val fResponse = buildClient("/business-contact-details").
@@ -1194,7 +1190,7 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
 
       setupAuthMocks()
       stubSuccessfulLogin()
-      stubSessionCacheMetadata(SessionId, regId)
+      cacheCustomerProfile(regId)
 
       val companyProfileDoc =
         """
@@ -1211,13 +1207,9 @@ class CompanyDetailsMethodISpec extends IntegrationSpecBase
         """.stripMargin
       stubGet(s"/incorporation-information/$txId/company-profile", 200, companyProfileDoc)
       stubGet(s"/business-registration/$regId/contact-details", 200, contactDetails)
-      stubGet(s"/save4later/paye-registration-frontend/$regId", 404, "")
-      stubGet(s"/save4later/paye-registration-frontend/$regId/${CacheKeys.CompanyDetails.toString}", 404, "")
       stubGet(s"/paye-registration/$regId/company-details", 404, "")
       stubPatch(s"/paye-registration/$regId/company-details", 200, updatedPayeDoc)
-      stubDelete(s"/save4later/paye-registration-frontend/$regId", 200, "")
       val dummyS4LResponse = s"""{"id":"xxx", "data": {} }"""
-      stubPut(s"/save4later/paye-registration-frontend/$regId/data/CompanyDetails", 200, dummyS4LResponse)
 
       val sessionCookie = getSessionCookie(Map("csrfToken" -> csrfToken, "CompanyName" -> "CompName"))
       val fResponse = buildClient("/business-contact-details").

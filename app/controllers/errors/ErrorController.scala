@@ -17,7 +17,7 @@
 package controllers.errors
 
 import config.AppConfig
-import connectors.{IncorporationInformationConnector, KeystoreConnector}
+import connectors.IncorporationInformationConnector
 import controllers.{AuthRedirectUrls, PayeBaseController}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
 import services._
@@ -28,9 +28,9 @@ import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 
 class ErrorController @Inject()(thresholdService: ThresholdService,
-                                val keystoreConnector: KeystoreConnector,
+                                val sessionCacheService: SessionCacheService,
                                 val companyDetailsService: CompanyDetailsService,
-                                val s4LService: S4LService,
+                                val dataCacheService: DataCacheService,
                                 val incorpInfoService: IncorporationInformationService,
                                 val authConnector: AuthConnector,
                                 val incorporationInformationConnector: IncorporationInformationConnector,

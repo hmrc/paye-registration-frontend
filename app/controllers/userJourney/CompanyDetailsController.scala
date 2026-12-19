@@ -16,9 +16,9 @@
 
 package controllers.userJourney
 
-import common.exceptions.S4LFetchExceptionType
+import common.exceptions.DataCacheFetchExceptionType
 import config.AppConfig
-import connectors.{IncorporationInformationConnector, KeystoreConnector}
+import connectors.IncorporationInformationConnector
 import controllers.{AuthRedirectUrls, PayeBaseController}
 import enums.DownstreamOutcome
 import forms.companyDetails.{BusinessContactDetailsForm, PPOBForm, TradingNameForm}
@@ -36,8 +36,7 @@ import javax.inject.{Inject, Singleton}
 import scala.concurrent.{ExecutionContext, Future}
 
 @Singleton
-class CompanyDetailsController @Inject()(val s4LService: S4LService,
-                                         val keystoreConnector: KeystoreConnector,
+class CompanyDetailsController @Inject()(val sessionCacheService: SessionCacheService,
                                          val companyDetailsService: CompanyDetailsService,
                                          val incorpInfoService: IncorporationInformationService,
                                          val authConnector: AuthConnector,
@@ -86,6 +85,12 @@ class CompanyDetailsController @Inject()(val s4LService: S4LService,
       )
   }
 
+  private def badRequestResponse(regId: String, txID: String, form: Form[TradingName])(implicit request: Request[AnyContent]): Future[Result] = {
+    companyDetailsService.getCompanyDetails(regId, txID) map {
+      details => BadRequest(TradingNamePage(form, details.companyName))
+    }
+  }
+
   def roAddress: Action[AnyContent] = isAuthorisedWithProfile { implicit request =>
     profile =>
       companyDetailsService.withLatestCompanyDetails(profile.registrationID, profile.companyTaxRegistration.transactionId).map { companyDetails =>
@@ -96,12 +101,6 @@ class CompanyDetailsController @Inject()(val s4LService: S4LService,
   def confirmRO: Action[AnyContent] = isAuthorisedWithProfile { implicit request =>
     _ =>
       Future.successful(Redirect(controllers.userJourney.routes.CompanyDetailsController.ppobAddress))
-  }
-
-  private def badRequestResponse(regId: String, txID: String, form: Form[TradingName])(implicit request: Request[AnyContent]): Future[Result] = {
-    companyDetailsService.getCompanyDetails(regId, txID) map {
-      details => BadRequest(TradingNamePage(form, details.companyName))
-    }
   }
 
   def businessContactDetails: Action[AnyContent] = isAuthorisedWithProfile { implicit request =>
@@ -196,7 +195,7 @@ class CompanyDetailsController @Inject()(val s4LService: S4LService,
         prepopAddress <- prepopService.getAddress(regId, prepop.index)
         res <- companyDetailsService.submitPPOBAddr(prepopAddress, regId, txId)
       } yield res) recover {
-        case e: S4LFetchExceptionType =>
+        case e: DataCacheFetchExceptionType =>
           warnLog(s"[submitPPOBAddressChoice] Error while saving PPOB Address with a PrepopAddress: ${e.getMessage}")
           DownstreamOutcome.Failure
       }

@@ -33,7 +33,7 @@ class IncorporationInformationServiceSpec extends PayeComponentSpec {
 
   class Setup {
     val service: IncorporationInformationService = new IncorporationInformationService(
-      keystoreConnector = mockKeystoreConnector,
+      sessionCacheService = mockSessionCacheService,
       incorpInfoConnector = mockIncorpInfoConnector
     ) {
       override implicit val ec: ExecutionContext = scala.concurrent.ExecutionContext.Implicits.global

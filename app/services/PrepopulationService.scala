@@ -16,7 +16,7 @@
 
 package services
 
-import common.exceptions.DownstreamExceptions.S4LFetchException
+import common.exceptions.DownstreamExceptions.DataCacheFetchException
 import connectors.BusinessRegistrationConnector
 import enums.CacheKeys
 import models.view.PAYEContactDetails
@@ -28,7 +28,7 @@ import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 
 class PrepopulationService @Inject()(val busRegConnector: BusinessRegistrationConnector,
-                                         val s4LService: S4LService)(implicit val ec: ExecutionContext) {
+                                         val dataCacheService: DataCacheService)(implicit val ec: ExecutionContext) {
 
   def getBusinessContactDetails(regId: String)(implicit hc: HeaderCarrier, request: Request[_]): Future[Option[DigitalContactDetails]] = {
     busRegConnector.retrieveContactDetails(regId) map {
@@ -61,7 +61,7 @@ class PrepopulationService @Inject()(val busRegConnector: BusinessRegistrationCo
     busRegConnector.retrieveAddresses(regId) flatMap {
       addresses =>
         val filteredAddresses = filterAddresses(addresses, Seq(Some(roAddress), ppobAddress, otherAddress).flatten)
-        s4LService.saveIntMap[Address](CacheKeys.PrePopAddresses.toString, filteredAddresses, regId) map {
+        dataCacheService.saveForm[Map[Int,Address]](regId, CacheKeys.PrePopAddresses.toString, filteredAddresses) map {
           _ => filteredAddresses
         }
     }
@@ -83,13 +83,13 @@ class PrepopulationService @Inject()(val busRegConnector: BusinessRegistrationCo
   }
 
   def getAddress(regId: String, addressId: Int)(implicit hc: HeaderCarrier): Future[Address] = {
-    s4LService.fetchAndGetIntMap[Address](CacheKeys.PrePopAddresses.toString, regId) map {
+    dataCacheService.fetchForm[Map[Int,Address]](regId, CacheKeys.PrePopAddresses.toString) map {
       oAddresses =>
         oAddresses.map {
           _.getOrElse(addressId, {
-            throw new S4LFetchException(s"[PrepopulationService] - [getAddress] No address stored with address ID $addressId for reg ID $regId")
+            throw new DataCacheFetchException(s"[PrepopulationService] - [getAddress] No address stored with address ID $addressId for reg ID $regId")
           })
-        }.getOrElse(throw new S4LFetchException(s"[PrepopulationService] - [getAddress] No address map returned from S4L for reg ID $regId"))
+        }.getOrElse(throw new DataCacheFetchException(s"[PrepopulationService] - [getAddress] No address map returned from S4L for reg ID $regId"))
     }
   }
 }

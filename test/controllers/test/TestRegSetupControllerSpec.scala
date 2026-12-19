@@ -41,10 +41,9 @@ class TestRegSetupControllerSpec extends PayeComponentSpec with PayeFakedApp {
     val controller = new TestRegSetupController(
       mockPayeRegService,
       mockTestPayeRegConnector,
-      mockKeystoreConnector,
+      mockSessionCacheService,
       mockTestBusRegConnector,
       mockAuthConnector,
-      mockS4LService,
       mockCompanyDetailsService,
       mockIncorpInfoService,
       mockIncorpInfoConnector,

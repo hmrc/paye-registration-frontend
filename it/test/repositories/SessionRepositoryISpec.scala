@@ -16,7 +16,6 @@
 
 package repositories
 
-import connectors.KeystoreConnector
 import itutil.{IntegrationSpecBase, WiremockHelper}
 import models.api.SessionMap
 import org.mockito.Mockito.when
@@ -27,6 +26,7 @@ import org.scalatestplus.mockito.MockitoSugar
 import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.libs.json.{JsObject, Json, OWrites}
 import play.api.{Application, Configuration}
+import services.SessionCacheService
 import uk.gov.hmrc.http.{HeaderCarrier, SessionId}
 import uk.gov.hmrc.mongo.test.MongoSupport
 
@@ -74,7 +74,7 @@ class SessionRepositoryISpec extends IntegrationSpecBase with MongoSupport with 
     when(mockConfiguration.get[Int]("mongodb.timeToLiveInSeconds")).thenReturn(expireAfter)
 
     val repository = new SessionRepository(mockConfiguration, mongoComponent)(ec)
-    val connector = app.injector.instanceOf[KeystoreConnector]
+    val sessionCacheService: SessionCacheService = app.injector.instanceOf[SessionCacheService]
     await(repository.collection.drop().toFuture())
     await(repository.ensureIndexes)
 

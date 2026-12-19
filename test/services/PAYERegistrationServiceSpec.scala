@@ -33,9 +33,9 @@ class PAYERegistrationServiceSpec extends PayeComponentSpec {
   class Setup {
     val service: PAYERegistrationService = new PAYERegistrationService(
       payeRegistrationConnector = mockPAYERegConnector,
-      keyStoreConnector = mockKeystoreConnector,
+      sessionCacheService = mockSessionCacheService,
       currentProfileService = mockCurrentProfileService,
-      s4LService = mockS4LService
+      dataCacheService = mockDataCacheService
     ) {
       override implicit val ec: ExecutionContext = scala.concurrent.ExecutionContext.Implicits.global
     }
@@ -73,7 +73,7 @@ class PAYERegistrationServiceSpec extends PayeComponentSpec {
         when(mockPAYERegConnector.deleteRejectedRegistrationDocument(ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
           .thenReturn(Future.successful(RegistrationDeletion.success))
 
-        when(mockKeystoreConnector.remove()(ArgumentMatchers.any[HeaderCarrier](), ArgumentMatchers.any()))
+        when(mockSessionCacheService.clear()(ArgumentMatchers.any[HeaderCarrier]()))
           .thenReturn(Future.successful(true))
 
         val result: RegistrationDeletion.Value = await(service.deleteRejectedRegistration("testRegId", "testTxId"))
@@ -101,7 +101,7 @@ class PAYERegistrationServiceSpec extends PayeComponentSpec {
         when(mockPAYERegConnector.getRegistrationId(ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
           .thenReturn(Future("testRegId"))
 
-        when(mockS4LService.clear(ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+        when(mockDataCacheService.clearCache(ArgumentMatchers.any())(ArgumentMatchers.any()))
           .thenReturn(Future(HttpResponse(200, "")))
 
         when(mockPAYERegConnector.deleteRegistrationForRejectedIncorp(ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
@@ -115,7 +115,7 @@ class PAYERegistrationServiceSpec extends PayeComponentSpec {
         when(mockCurrentProfileService.updateCurrentProfileWithIncorpStatus(ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
           .thenReturn(Future(Some("testRegId")))
 
-        when(mockS4LService.clear(ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
+        when(mockDataCacheService.clearCache(ArgumentMatchers.any())(ArgumentMatchers.any()))
           .thenReturn(Future(HttpResponse(200, "")))
 
         when(mockPAYERegConnector.deleteRegistrationForRejectedIncorp(ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))

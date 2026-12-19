@@ -23,6 +23,7 @@ import models.external.BusinessProfile
 import org.mockito.ArgumentMatchers
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito._
+import _root_.mock.SessionCacheServiceMock
 import play.api.http.Status
 import play.api.mvc.{AnyContent, MessagesControllerComponents, Request, Result}
 import play.api.test.FakeRequest
@@ -33,7 +34,7 @@ class TestSetupControllerSpec extends PayeComponentSpec with PayeFakedApp {
   lazy val mockMcc: MessagesControllerComponents = app.injector.instanceOf[MessagesControllerComponents]
   val config: AppConfig = app.injector.instanceOf[AppConfig]
 
-  class Setup extends CodeMocks {
+  class Setup extends CodeMocks with SessionCacheServiceMock {
     val controller: TestSetupController = new TestSetupController(
       testIncorpInfoConnector = mockTestIncorpInfoConnector,
       coHoAPIService = mockIncorpInfoService,
@@ -44,11 +45,11 @@ class TestSetupControllerSpec extends PayeComponentSpec with PayeFakedApp {
       testBusinessRegConnector = mockTestBusRegConnector,
       authConnector = mockAuthConnector,
       payeRegistrationService = mockPayeRegService,
-      keystoreConnector = mockKeystoreConnector,
+      sessionCacheService = mockSessionCacheService,
       incorporationInformationConnector = mockIncorpInfoConnector,
       mcc = mockMcc,
       businessRegConnector = mockBusinessRegistrationConnector,
-      s4LService = mockS4LService
+      dataCacheService = mockDataCacheService
     ) {
 
 //      override def businessProfileSetup(implicit request: Request[AnyContent]): Future[BusinessProfile] = Future.successful(BusinessProfile("regId", "en"))
@@ -59,13 +60,13 @@ class TestSetupControllerSpec extends PayeComponentSpec with PayeFakedApp {
 
       override def doIndividualRegTeardown(regId: String)(implicit request: Request[AnyContent]): Future[DownstreamOutcome.Value] = Future.successful(DownstreamOutcome.Success)
 
-      override def doTearDownS4L(regId: String)(implicit request: Request[AnyContent]): Future[String] = Future.successful("test")
+      override def doTearDownDataCache(regId: String)(implicit request: Request[AnyContent]): Future[String] = Future.successful("test")
     }
   }
 
   "setup" should {
     "redirect to post sign in" in new Setup {
-      mockFetchCurrentProfile()
+      mockSessionCacheGet("12345", Fixtures.someProfileFor("12345"))
 
       when(mockAuthConnector.authorise[Unit](ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(()))
@@ -83,7 +84,7 @@ class TestSetupControllerSpec extends PayeComponentSpec with PayeFakedApp {
 
   "update-status" should {
     "return 200 for success" in new Setup {
-      mockFetchCurrentProfile()
+      mockSessionCacheGet("12345", Fixtures.someProfileFor("12345"))
       when(mockAuthConnector.authorise[Unit](ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(()))
 
@@ -99,7 +100,7 @@ class TestSetupControllerSpec extends PayeComponentSpec with PayeFakedApp {
     }
 
     "return 500 for failure" in new Setup {
-      mockFetchCurrentProfile()
+      mockSessionCacheGet("12345", Fixtures.someProfileFor("12345"))
 
       when(mockAuthConnector.authorise[Unit](ArgumentMatchers.any(), ArgumentMatchers.any())(ArgumentMatchers.any(), ArgumentMatchers.any()))
         .thenReturn(Future.successful(()))

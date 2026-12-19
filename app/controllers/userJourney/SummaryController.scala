@@ -34,9 +34,8 @@ import scala.concurrent.{ExecutionContext, Future}
 @Singleton
 class SummaryController @Inject()(val summaryService: SummaryService,
                                   val submissionService: SubmissionService,
-                                  val keystoreConnector: KeystoreConnector,
+                                  val sessionCacheService: SessionCacheService,
                                   val authConnector: AuthConnector,
-                                  val s4LService: S4LService,
                                   val companyDetailsService: CompanyDetailsService,
                                   val incorpInfoService: IncorporationInformationService,
                                   val payeRegistrationConnector: PAYERegistrationConnector,

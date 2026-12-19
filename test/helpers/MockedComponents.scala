@@ -16,7 +16,7 @@
 
 package helpers
 
-import config.{AppConfig, PAYESessionCache}
+import config.AppConfig
 import connectors._
 import connectors.test.{TestBusinessRegConnector, TestIncorpInfoConnector, TestPAYERegConnector}
 import controllers.test.BusinessProfileController
@@ -37,21 +37,19 @@ trait MockedComponents {
   val mockAppConfig: AppConfig = mock[AppConfig]
   val mockServicesConfig: ServicesConfig = mock[ServicesConfig]
   val mockHttpClient: HttpClient = mock[HttpClient]
-  val mockSessionCache: PAYESessionCache = mock[PAYESessionCache]
   val mockFeatureSwitch: PAYEFeatureSwitch = mock[PAYEFeatureSwitch]
   val mockFeatureManager: FeatureSwitchManager = mock[FeatureSwitchManager]
   val mockLanguageUtils: LanguageUtils = mock[LanguageUtils]
   val mockTaxYearConfig: TaxYearConfig = mock[TaxYearConfig]
 
   //Connector mocks
-  val mockKeystoreConnector: KeystoreConnector = mock[KeystoreConnector]
+  val mockSessionCacheService: SessionCacheService = mock[SessionCacheService]
   val mockPayeRegistrationConnector: PAYERegistrationConnector = mock[PAYERegistrationConnector]
   val mockAuthConnector: AuthClientConnector = mock[AuthClientConnector]
   val mockOldAuthConnector: AuthClientConnector = mock[AuthClientConnector]
   val mockBusinessRegistrationConnector: BusinessRegistrationConnector = mock[BusinessRegistrationConnector]
   val mockCompRegConnector: CompanyRegistrationConnector = mock[CompanyRegistrationConnector]
   val mockEmailConnector: EmailConnector = mock[EmailConnector]
-  val mockS4LConnector: S4LConnector = mock[S4LConnector]
   val mockPAYERegConnector: PAYERegistrationConnector = mock[PAYERegistrationConnector]
   val mockAddressLookupConnector: AddressLookupConnector = mock[AddressLookupConnector]
   val mockAuditConnector: AuditConnector = mock[AuditConnector]
@@ -61,11 +59,12 @@ trait MockedComponents {
   val mockTestPayeRegConnector: TestPAYERegConnector = mock[TestPAYERegConnector]
   val mockConfirmationService: ConfirmationService = mock[ConfirmationService]
   val mockBusinessProfileController: BusinessProfileController = mock[BusinessProfileController]
+  val mockDataCacheConnector : DataCacheConnector = mock[DataCacheConnector]
 
   //Service mocks
   val mockIncorpInfoService: IncorporationInformationService = mock[IncorporationInformationService]
   val mockCompanyDetailsService: CompanyDetailsService = mock[CompanyDetailsService]
-  val mockS4LService: S4LService = mock[S4LService]
+  val mockDataCacheService: DataCacheService = mock[DataCacheService]
   val mockEmailService: EmailService = mock[EmailService]
   val mockPrepopulationService: PrepopulationService = mock[PrepopulationService]
   val mockAuditService: AuditService = mock[AuditService]

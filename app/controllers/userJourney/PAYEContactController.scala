@@ -17,9 +17,9 @@
 package controllers.userJourney
 
 import common.exceptions.DownstreamExceptions.PPOBAddressNotFoundException
-import common.exceptions.{PPOBAddressNotFoundExceptionType, S4LFetchExceptionType}
+import common.exceptions.{PPOBAddressNotFoundExceptionType, DataCacheFetchExceptionType}
 import config.AppConfig
-import connectors.{IncorporationInformationConnector, KeystoreConnector}
+import connectors.IncorporationInformationConnector
 import controllers.{AuthRedirectUrls, PayeBaseController}
 import enums.DownstreamOutcome
 import forms.payeContactDetails.{CorrespondenceAddressForm, PAYEContactDetailsForm}
@@ -39,10 +39,9 @@ import scala.concurrent.{ExecutionContext, Future}
 class PAYEContactController @Inject()(val companyDetailsService: CompanyDetailsService,
                                       val payeContactService: PAYEContactService,
                                       val addressLookupService: AddressLookupService,
-                                      val keystoreConnector: KeystoreConnector,
+                                      val sessionCacheService: SessionCacheService,
                                       val authConnector: AuthConnector,
                                       val prepopService: PrepopulationService,
-                                      val s4LService: S4LService,
                                       val incorpInfoService: IncorporationInformationService,
                                       val auditService: AuditService,
                                       val incorporationInformationConnector: IncorporationInformationConnector,
@@ -158,7 +157,7 @@ class PAYEContactController @Inject()(val companyDetailsService: CompanyDetailsS
       prepopAddress <- prepopService.getAddress(regId, prepop.index)
       res <- payeContactService.submitCorrespondence(regId, prepopAddress)
     } yield res) recover {
-      case e: S4LFetchExceptionType =>
+      case e: DataCacheFetchExceptionType =>
         warnLog(s"[submitCorrespondenceWithPrepopAddress] Error while saving Correspondence Address with a PrepopAddress: ${e.getMessage}")
         DownstreamOutcome.Failure
     }

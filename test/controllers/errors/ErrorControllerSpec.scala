@@ -41,9 +41,9 @@ class ErrorControllerSpec extends PayeComponentSpec with PayeFakedApp {
 
     val testController = new ErrorController(
       mockThresholdService,
-      mockKeystoreConnector,
+      mockSessionCacheService,
       mockCompanyDetailsService,
-      mockS4LService,
+      mockDataCacheService,
       mockIncorpInfoService,
       mockAuthConnector,
       mockIncorpInfoConnector,
